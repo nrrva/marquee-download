@@ -16,6 +16,7 @@ import { findFreeMovies } from './freeMovies'
 import { getHelpers, installHelpers, updateYtDlp } from './helpers'
 import * as library from './library'
 import { getLyrics, saveLyrics } from './lyrics'
+import * as money from './money'
 import * as music from './music'
 import * as personal from './personal'
 import * as photos from './photos'
@@ -25,6 +26,7 @@ import * as reads from './reads'
 import { scan } from './scan'
 import { getSettings, saveSettings } from './settings'
 import * as speech from './speech'
+import * as study from './study'
 import * as tasks from './tasks'
 import * as tools from './tools'
 import { loadSubtitles, prepareStream, readSubtitleFile } from './stream'
@@ -248,6 +250,25 @@ const handlers: Handlers = {
   getSubscriptions: personal.getSubscriptions,
   saveSubscription: personal.saveSubscription,
   deleteSubscription: personal.deleteSubscription,
+
+  getDecks: study.getDecks,
+  getCards: study.getCards,
+  saveDeck: study.saveDeck,
+  deleteDeck: study.deleteDeck,
+  resetDeck: study.resetDeck,
+  gradeCard: study.gradeCard,
+
+  getMoneyAccounts: money.getMoneyAccounts,
+  saveMoneyAccount: money.saveMoneyAccount,
+  deleteMoneyAccount: money.deleteMoneyAccount,
+  getMoneyCategories: money.getMoneyCategories,
+  saveMoneyCategory: money.saveMoneyCategory,
+  deleteMoneyCategory: money.deleteMoneyCategory,
+  getMoneyEntries: money.getMoneyEntries,
+  saveMoneyEntry: money.saveMoneyEntry,
+  deleteMoneyEntries: money.deleteMoneyEntries,
+  sortMoneyEntries: money.sortMoneyEntries,
+  importMoneyRows: money.importMoneyRows,
 
   searchStations: radio.searchStations,
   getSavedStations: radio.getSavedStations,

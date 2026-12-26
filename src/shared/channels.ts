@@ -28,6 +28,8 @@ const api = {
   findFreeMovies: 1, openFreeMovie: 1,
   addConvertFiles: 1, readConvertFile: 1, readEpubText: 1, decodePicture: 1, encodePicture: 1, writeConverted: 1, convertHtml: 1, convertMedia: 1, cancelConvert: 1, showConverted: 1,
   getSubscriptions: 1, saveSubscription: 1, deleteSubscription: 1,
+  getDecks: 1, getCards: 1, saveDeck: 1, deleteDeck: 1, resetDeck: 1, gradeCard: 1,
+  getMoneyAccounts: 1, saveMoneyAccount: 1, deleteMoneyAccount: 1, getMoneyCategories: 1, saveMoneyCategory: 1, deleteMoneyCategory: 1, getMoneyEntries: 1, saveMoneyEntry: 1, deleteMoneyEntries: 1, sortMoneyEntries: 1, importMoneyRows: 1,
   searchStations: 1, getSavedStations: 1, setStationSaved: 1,
   scan: 1, readyToClose: 1, getSettings: 1, saveSettings: 1, pickFolder: 1, getPicturesFolder: 1, checkTmdbKey: 1,
   getHelpers: 1, installHelpers: 1, updateYtDlp: 1,

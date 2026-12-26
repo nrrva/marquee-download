@@ -21,6 +21,9 @@ const COVERS: { match: RegExp; label: string; view: View }[] = [
   { match: /photoshop|adobe|canva|lightroom/i, label: 'the Photo editor', view: { name: 'studio' } },
   { match: /capcut|loom|premiere|camtasia/i, label: 'the Video editor', view: { name: 'tools' } },
   { match: /todoist|ticktick|calendar/i, label: 'Tasks', view: { name: 'tasks' } },
+  { match: /quizlet|anki|chegg|brainscape/i, label: 'Flashcards', view: { name: 'study' } },
+  { match: /ynab|rocket money|copilot money|monarch|everydollar|simplifi|quicken/i, label: 'Budget', view: { name: 'budget' } },
+  { match: /speechify|natural ?reader/i, label: 'read aloud in Reading', view: { name: 'reading' } },
   { match: /notion|evernote|notes/i, label: 'Notes', view: { name: 'notes' } },
   { match: /netflix|hulu|disney|max$|hbo|paramount|peacock|prime video|apple tv|crunchyroll|plex/i, label: 'Movies & TV', view: { name: 'video' } }
 ]

@@ -21,6 +21,8 @@ export type View =
   | { name: 'tools' }
   | { name: 'convert' }
   | { name: 'tasks' }
+  | { name: 'study' }
+  | { name: 'budget' }
   | { name: 'downloads' }
   | { name: 'settings' }
 

@@ -19,6 +19,7 @@ import { RadioView } from './views/Radio'
 import { Reader } from './views/Reader'
 import { ReadingView } from './views/Reading'
 import { SettingsView } from './views/Settings'
+import { StudyView } from './views/Study'
 import { SubscriptionsView } from './views/Subscriptions'
 import { TasksView } from './views/Tasks'
 import { TitleModal } from './views/TitleModal'
@@ -30,6 +31,7 @@ const DocumentsView = lazy(() => import('./views/Documents'))
 const SheetsView = lazy(() => import('./views/Sheets'))
 const ConvertView = lazy(() => import('./views/Convert'))
 const VideoToolsView = lazy(() => import('./views/VideoTools'))
+const BudgetView = lazy(() => import('./views/Budget'))
 const StudioView = lazy(() => import('./views/Studio'))
 
 export function App() {
@@ -89,6 +91,8 @@ export function App() {
               : view.name === 'convert' ? <Suspense><ConvertView /></Suspense>
               : view.name === 'tools' ? <Suspense><VideoToolsView /></Suspense>
               : view.name === 'tasks' ? <TasksView />
+              : view.name === 'study' ? <StudyView />
+              : view.name === 'budget' ? <Suspense><BudgetView /></Suspense>
               : view.name === 'subscriptions' ? <SubscriptionsView />
               : view.name === 'downloads' ? <DownloadsView />
               : <SettingsView />

@@ -494,6 +494,13 @@ export interface ScanStatus {
   message: string
 }
 
+export interface Deck { id: number; name: string; count: number; fresh: number; due: number; known: number }
+export interface Card { id: number; front: string; back: string; dueAt: number; /** Days until the next look. */ interval: number; ease: number; reps: number; lapses: number }
+
+export interface MoneyAccount { id: number; name: string; opening: number; balance: number; count: number }
+export interface MoneyCategory { id: number; name: string; /** Per month. */ budget: number | null; income: boolean }
+export interface MoneyEntry { id: number; accountId: number; /** yyyy-mm-dd */ date: string; payee: string; /** Money out is negative. */ amount: number; categoryId: number | null; note: string }
+
 /** Every call the interface can make to the main process. */
 export interface Api {
   getTracks(): Track[]
@@ -661,6 +668,25 @@ export interface Api {
   getSubscriptions(): Subscription[]
   saveSubscription(subscription: Omit<Subscription, 'id'> & { id: number | null }): void
   deleteSubscription(id: number): void
+
+  getDecks(): Deck[]
+  getCards(deckId: number): Card[]
+  saveDeck(id: number | null, name: string, cards: { id: number | null; front: string; back: string }[]): number
+  deleteDeck(id: number): void
+  resetDeck(id: number): void
+  gradeCard(id: number, grade: 'again' | 'hard' | 'good' | 'easy'): Card
+
+  getMoneyAccounts(): MoneyAccount[]
+  saveMoneyAccount(id: number | null, name: string, opening: number): number
+  deleteMoneyAccount(id: number): void
+  getMoneyCategories(): MoneyCategory[]
+  saveMoneyCategory(category: Omit<MoneyCategory, 'id'> & { id: number | null }): void
+  deleteMoneyCategory(id: number): void
+  getMoneyEntries(): MoneyEntry[]
+  saveMoneyEntry(entry: Omit<MoneyEntry, 'id'> & { id: number | null }): void
+  deleteMoneyEntries(ids: number[]): void
+  sortMoneyEntries(ids: number[], categoryId: number | null): void
+  importMoneyRows(accountId: number, rows: { date: string; payee: string; amount: number }[]): { added: number; known: number }
 
   searchStations(query: string): Station[]
   getSavedStations(): Station[]

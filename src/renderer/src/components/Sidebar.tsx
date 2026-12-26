@@ -1,4 +1,4 @@
-import { ArrowRightLeft, BookHeadphones, BookOpen, Clapperboard, Download, FileText, House, Images, ListTodo, Music2, NotebookPen, Paintbrush, Podcast, Radio, ReceiptText, Scissors, Settings, Table2, type LucideIcon } from 'lucide-react'
+import { ArrowRightLeft, BookHeadphones, BookOpen, Clapperboard, Download, FileText, GraduationCap, House, Images, ListTodo, Music2, NotebookPen, Paintbrush, Podcast, Radio, ReceiptText, Scissors, Settings, Table2, WalletCards, type LucideIcon } from 'lucide-react'
 import { api } from '../api'
 import { fail, useData } from '../state/data'
 import { go, useNav, type View } from '../state/nav'
@@ -29,6 +29,8 @@ const GROUPS: Link[][] = [
   [
     { label: 'Notes', icon: NotebookPen, view: { name: 'notes' } },
     { label: 'Tasks', icon: ListTodo, view: { name: 'tasks' } },
+    { label: 'Flashcards', icon: GraduationCap, view: { name: 'study' } },
+    { label: 'Budget', icon: WalletCards, view: { name: 'budget' } },
     { label: 'Subscriptions', icon: ReceiptText, view: { name: 'subscriptions' } }
   ],
   [
