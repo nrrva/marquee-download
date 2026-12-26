@@ -1,6 +1,6 @@
 import { appendFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { app, BrowserWindow, desktopCapturer, dialog, Menu, session, shell } from 'electron'
+import { app, BrowserWindow, desktopCapturer, dialog, Menu, screen, session, shell } from 'electron'
 import { finishRestore, startBackups } from './backup'
 import { closeDatabase, openDatabase } from './db'
 import { resumeDownloads } from './downloads'
@@ -59,7 +59,14 @@ function createWindow(): BrowserWindow {
     setTimeout(() => window?.destroy(), 5000)
   })
   window.on('closed', () => (window = null))
-  window.webContents.setWindowOpenHandler(({ url }) => {
+  window.webContents.setWindowOpenHandler(({ url, frameName }) => {
+    // A presentation opens a second window for the audience, on the other screen if there is one.
+    if (url === 'about:blank' && frameName === 'audience') {
+      const here = screen.getDisplayMatching(window!.getBounds())
+      const other = screen.getAllDisplays().find((d) => d.id !== here.id)
+      const { x, y, width, height } = (other ?? here).workArea
+      return { action: 'allow', overrideBrowserWindowOptions: { ...(other ? { x, y, width, height, fullscreen: true } : { width: 960, height: 540 }), backgroundColor: '#000000', autoHideMenuBar: true, titleBarStyle: 'default', titleBarOverlay: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } } }
+    }
     if (url.startsWith('https://')) void shell.openExternal(url)
     return { action: 'deny' }
   })
