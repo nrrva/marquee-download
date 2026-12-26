@@ -16,12 +16,13 @@ const natural = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
 /** A folder of audio files is one book. Files loose in the library folder, and every .m4b, are books of their own. */
 export function groupBooks(files: string[], roots: string[]): Map<string, string[]> {
   const rootSet = new Set(roots.map((root) => resolve(root).toLowerCase()))
+  const isRoot = (folder: string) => rootSet.has(resolve(folder).toLowerCase())
   const books = new Map<string, string[]>()
   for (const file of [...files].sort(natural.compare)) {
     let folder = dirname(file)
     // "Book/CD 1/01.mp3" and "Book/Disc 2/…" belong to the same book.
-    if (/^(cd|dis[ck]|part) ?\d+$/i.test(basename(folder)) && !rootSet.has(folder.toLowerCase())) folder = dirname(folder)
-    const alone = rootSet.has(folder.toLowerCase()) || extname(file).toLowerCase() === '.m4b'
+    if (/^(cd|dis[ck]|part) ?\d+$/i.test(basename(folder)) && !isRoot(folder)) folder = dirname(folder)
+    const alone = isRoot(folder) || extname(file).toLowerCase() === '.m4b'
     const key = alone ? file : folder
     books.set(key, [...(books.get(key) ?? []), file])
   }
