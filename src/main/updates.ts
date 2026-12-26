@@ -5,15 +5,15 @@ import { emit, throttle } from './events'
 import { getSecret, setSecret } from './secrets'
 import { getSettings } from './settings'
 
-// New versions are releases in Noah's private GitHub repository. Marquee reads them with
-// a key pasted into Settings, fetches them in the background, and puts them in place the
+// New versions are releases in Noah's GitHub repository. While it's public nothing else is
+// needed. If it's private, Marquee reads it with a key pasted into Settings. It fetches them in the background, and puts them in place the
 // next time it closes.
 
 const OWNER = 'nrrva'
 const REPO = 'marquee-download'
 const updateNow = process.argv.includes('--update-now')
 
-const status: UpdateStatus = { state: 'idle', version: app.getVersion(), next: null, progress: 0, error: null, checkedAt: null, hasKey: false }
+const status: UpdateStatus = { state: 'idle', version: app.getVersion(), next: null, progress: 0, error: null, checkedAt: null, hasKey: false, needsKey: false }
 const announce = throttle(() => emit('update', getUpdate()), 200)
 
 export const getUpdate = (): UpdateStatus => ({ ...status })
@@ -30,8 +30,8 @@ const readKey = () => process.env.MARQUEE_UPDATE_KEY || getSecret('update-key')
 let restartAfter = false
 
 function useKey(key: string | null): void {
-  update({ hasKey: !!key })
-  if (key) autoUpdater.setFeedURL({ provider: 'github', owner: OWNER, repo: REPO, private: true, token: key })
+  update({ hasKey: !!key, needsKey: false })
+  autoUpdater.setFeedURL({ provider: 'github', owner: OWNER, repo: REPO, ...(key ? { private: true, token: key } : {}) })
 }
 
 export function startUpdates(restart: () => void): void {
@@ -49,14 +49,18 @@ export function startUpdates(restart: () => void): void {
     update({ state: 'ready', next: info.version, progress: 1 })
     if (updateNow && restartToUpdate()) restart()
   })
-  autoUpdater.on('error', (error) => update({ state: 'error', error: friendly(error) }))
+  autoUpdater.on('error', (error) => {
+    // GitHub answers 404 for a private repository, as if it weren't there.
+    const hidden = !status.hasKey && /\b404\b/.test(error.message)
+    update(hidden ? { state: 'idle', needsKey: true, error: null } : { state: 'error', error: friendly(error) })
+  })
   const quiet = () => (getSettings().autoUpdate || updateNow) && void checkForUpdate()
   setTimeout(quiet, updateNow ? 0 : 8000)
   setInterval(quiet, 4 * 3600_000)
 }
 
 export async function checkForUpdate(): Promise<UpdateStatus> {
-  if (!canUpdate() || !status.hasKey || ['checking', 'downloading', 'ready'].includes(status.state)) return getUpdate()
+  if (!canUpdate() || ['checking', 'downloading', 'ready'].includes(status.state)) return getUpdate()
   // The 'error' event has already recorded what went wrong.
   await autoUpdater.checkForUpdates().catch(() => {})
   return getUpdate()
@@ -75,7 +79,8 @@ export async function setUpdateKey(text: string): Promise<void> {
   }
   setSecret('update-key', key || null)
   useKey(key || null)
-  if (key) void checkForUpdate()
+  update({ state: 'idle' })
+  void checkForUpdate()
 }
 
 /** Asks for the new version to open again after it's installed. The caller then closes the window. */

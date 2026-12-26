@@ -56,7 +56,7 @@ function Curves({ tone, bins, onChange }: { tone: Tone; bins: number[]; onChange
   }
   return (
     <Group title="Curves" action={<div className="flex gap-1">{CHANNELS.map(([id, label, c]) => <button key={id} type="button" aria-label={`${label} curve`} title={label} aria-pressed={channel === id} onClick={() => setChannel(id)} className={`size-5 rounded-full border-2 ${channel === id ? 'border-bulb' : 'border-transparent'}`}><span className="block size-full rounded-full" style={{ background: c }} /></button>)}</div>}>
-      <svg ref={svg} viewBox="0 0 255 255" onPointerDown={down} className="aspect-square w-full touch-none rounded bg-[#101013]" role="img" aria-label="Tone curve">
+      <svg ref={svg} viewBox="0 0 255 255" onPointerDown={down} className="aspect-square w-full touch-none rounded bg-stage" role="img" aria-label="Tone curve">
         <path d={`M0 255${bins.map((n, i) => `L${i} ${255 - Math.min(1, n / top) * 200}`).join('')}L255 255Z`} fill="#2a2a32" />
         {[64, 128, 191].map((v) => <path key={v} d={`M${v} 0V255M0 ${v}H255`} stroke="#26262d" strokeWidth={0.8} />)}<path d="M0 255L255 0" stroke="#3a3a43" strokeDasharray="4" />
         <path d={`M${[...table].map((y, x) => `${x} ${255 - y}`).join('L')}`} fill="none" stroke={color} strokeWidth={2} />

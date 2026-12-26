@@ -1,14 +1,17 @@
 import { basename } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import type { Api, ApiName } from '@shared/types'
+import * as backup from './backup'
 import * as books from './books'
 import { getArtistSongs, getSuggestions, searchCatalog } from './catalog'
 import * as convert from './convert'
+import * as cutout from './cutout'
 import { get, run } from './db'
 import * as designs from './designs'
 import * as documents from './documents'
 import * as downloads from './downloads'
 import { emit } from './events'
+import * as files from './files'
 import * as film from './film'
 import * as filmExport from './filmExport'
 import * as freeBooks from './freeBooks'
@@ -16,21 +19,27 @@ import { findFreeMovies } from './freeMovies'
 import { getHelpers, installHelpers, updateYtDlp } from './helpers'
 import * as library from './library'
 import { getLyrics, saveLyrics } from './lyrics'
+import * as look from './look'
+import * as mail from './mail'
 import * as money from './money'
 import * as music from './music'
 import * as personal from './personal'
+import * as phone from './phone'
 import * as photos from './photos'
 import * as podcasts from './podcasts'
 import * as radio from './radio'
 import * as reads from './reads'
 import { scan } from './scan'
 import { getSettings, saveSettings } from './settings'
+import * as shows from './shows'
 import * as speech from './speech'
+import * as storage from './storage'
 import * as study from './study'
 import * as tasks from './tasks'
 import * as tools from './tools'
 import { loadSubtitles, prepareStream, readSubtitleFile } from './stream'
 import { checkForUpdate, getUpdate, restartToUpdate, setUpdateKey } from './updates'
+import * as vault from './vault'
 import { checkTmdbKey, matchTitle, searchTmdb } from './tmdb'
 
 type Handlers = {
@@ -306,6 +315,61 @@ const handlers: Handlers = {
   speak: speech.speak,
   transcribeFilm: speech.transcribeFilm,
   stopSpeech: speech.stopSpeech,
+
+  getStorage: storage.getStorage,
+  clearStorage: storage.clearStorage,
+
+  pickFiles: files.pickFiles,
+  saveFileAs: files.saveFileAs,
+  saveFilesAs: files.saveFilesAs,
+
+  getVaultState: vault.getVaultState,
+  createVault: vault.createVault,
+  openVault: vault.openVault,
+  readVault: vault.readVault,
+  saveVault: vault.saveVault,
+  lockVault: vault.lockVault,
+  changeVaultPassword: vault.changeVaultPassword,
+  eraseVault: vault.eraseVault,
+  copySecret: vault.copySecret,
+  countLeaks: vault.countLeaks,
+
+  getPhone: phone.getPhone,
+  setPhone: phone.setPhone,
+  forgetPhones: phone.forgetPhones,
+  setNowPlaying: phone.setNowPlaying,
+
+  getMailAccounts: mail.getMailAccounts,
+  addMailAccount: mail.addMailAccount,
+  removeMailAccount: mail.removeMailAccount,
+  getMailFolders: mail.getMailFolders,
+  getMail: mail.getMail,
+  getMailMessage: mail.getMailMessage,
+  saveMailAttachment: mail.saveMailAttachment,
+  flagMail: mail.flagMail,
+  moveMail: mail.moveMail,
+  sendMail: mail.sendMail,
+
+  getShows: shows.getShows,
+  getShow: shows.getShow,
+  createShow: shows.createShow,
+  saveShow: shows.saveShow,
+  deleteShow: shows.deleteShow,
+
+  prepareCutout: cutout.prepareCutout,
+
+  transcribeConvert: speech.transcribeConvert,
+
+  getBackup: backup.getBackup,
+  backupNow: () => void backup.backupNow(),
+  async restoreBackup(name) {
+    await backup.restoreBackup(name)
+    BrowserWindow.getAllWindows().forEach((window) => window.close())
+  },
+
+  setWindowColors: look.setWindowColors,
+  pickBackdrop: look.pickBackdrop,
+  getBackdropUrl: look.getBackdropUrl,
 
   getUpdate,
   checkForUpdate,

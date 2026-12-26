@@ -17,7 +17,10 @@ function defaults(): Settings {
     clipFolder: join(app.getPath('videos'), 'Marquee'),
     tmdbKey: '',
     audioFormat: 'm4a',
-    autoUpdate: true
+    autoUpdate: true,
+    backupFolder: null,
+    backupFiles: false,
+    phoneAccess: false
   }
 }
 

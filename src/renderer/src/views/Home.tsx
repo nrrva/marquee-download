@@ -27,10 +27,10 @@ export function HomeView() {
   return (
     <div className="flex flex-col gap-9 pb-10">
       {lead && (
-        <section className="relative mx-8 flex min-h-80 items-end overflow-hidden rounded-xl bg-card">
+        <section className="relative mx-8 flex min-h-80 items-end overflow-hidden always-dark rounded-xl bg-card">
           <div className="absolute inset-0">
             {lead.title.backdrop ? <img src={lead.title.backdrop} alt="" className="size-full object-cover" /> : <div className="opacity-40 h-full"><Letterboard name="" wide /></div>}
-            <div className="absolute inset-0 bg-linear-to-r from-[#0b0b0d]/90 to-transparent" />
+            <div className="absolute inset-0 bg-linear-to-r from-page/90 to-transparent" />
           </div>
           <div className="relative flex max-w-xl flex-col gap-3 p-8">
             <h1 className="display text-4xl leading-tight">{lead.title.name}</h1>

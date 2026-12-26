@@ -145,7 +145,7 @@ function Review({ cards, cram, onDone }: { cards: Card[]; cram: boolean; onDone:
       </button>
       <div className="flex min-h-16 items-center justify-center gap-2">
         {flipped ? GRADES.map(([grade, label], i) => (
-          <button key={grade} type="button" onClick={() => answer(grade)} title={`Press ${i + 1}`} className={`flex w-32 flex-col items-center rounded-md px-3 py-2 ${grade === 'good' ? 'bg-bulb text-black hover:bg-[#ffce70]' : 'bg-raised hover:bg-[#2a2a32]'}`}>
+          <button key={grade} type="button" onClick={() => answer(grade)} title={`Press ${i + 1}`} className={`flex w-32 flex-col items-center rounded-md px-3 py-2 ${grade === 'good' ? 'bg-bulb text-ink hover:bg-bulb-hi' : 'bg-raised hover:bg-hover'}`}>
             <span className="font-semibold">{label}</span>{!cram && <span className={`text-xs ${grade === 'good' ? '' : 'text-dim'}`}>{waitText(schedule(card, grade).dueAt - Date.now())}</span>}
           </button>
         )) : <Button icon={Volume2} tone="ghost" onClick={() => void readAloud(front, 0, {}).catch(fail)}>Say it</Button>}
@@ -213,7 +213,7 @@ function Match({ cards, onDone }: { cards: Card[]; onDone: () => void }) {
     <div className="flex max-w-4xl flex-col gap-4">
       <p className="text-dim tabular-nums">{(time / 1000).toFixed(1)} seconds</p>
       <div className="grid grid-cols-4 gap-3">
-        {tiles.map((t) => { const key = `${t.id}:${t.side}`; return <button key={key} type="button" disabled={gone.includes(t.id)} aria-pressed={picked === key} onClick={() => pick(key)} className={`flex min-h-28 items-center justify-center overflow-hidden rounded-lg p-3 text-center font-semibold [overflow-wrap:anywhere] ${gone.includes(t.id) ? 'invisible' : picked === key ? 'bg-bulb text-black' : wrong.includes(key) ? 'bg-[#3a2325] text-bad' : 'bg-card hover:bg-raised'}`}><span className="line-clamp-5">{t.text}</span></button> })}
+        {tiles.map((t) => { const key = `${t.id}:${t.side}`; return <button key={key} type="button" disabled={gone.includes(t.id)} aria-pressed={picked === key} onClick={() => pick(key)} className={`flex min-h-28 items-center justify-center overflow-hidden rounded-lg p-3 text-center font-semibold [overflow-wrap:anywhere] ${gone.includes(t.id) ? 'invisible' : picked === key ? 'bg-bulb text-ink' : wrong.includes(key) ? 'bg-bad-bg text-bad' : 'bg-card hover:bg-raised'}`}><span className="line-clamp-5">{t.text}</span></button> })}
       </div>
     </div>
   )

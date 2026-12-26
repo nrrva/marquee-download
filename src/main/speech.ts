@@ -8,6 +8,7 @@ import { app, utilityProcess, type UtilityProcess } from 'electron'
 import tar from 'tar-stream'
 import bunzip from 'unbzip2-stream'
 import type { SpeechPack, SpeechPackName, Word } from '@shared/types'
+import { pathOf } from './convert'
 import { emit, throttle } from './events'
 import { filmPath } from './film'
 import { downloadFile, helperPath, requireHelper } from './helpers'
@@ -145,6 +146,9 @@ export async function transcribe(file: string, anyLanguage: boolean, from: numbe
     await rm(raw, { force: true })
   }
 }
+
+export const transcribeConvert = (id: string, anyLanguage: boolean): Promise<Word[]> =>
+  transcribe(pathOf(id), anyLanguage, 0, null, (value) => emit('convert-progress', { id, value }))
 
 export const transcribeFilm = (mediaId: string, anyLanguage: boolean, from: number, duration: number): Promise<Word[]> =>
   transcribe(filmPath(mediaId), anyLanguage, from, duration, (value) => emit('speech-progress', value))

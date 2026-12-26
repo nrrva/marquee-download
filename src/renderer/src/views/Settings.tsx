@@ -2,19 +2,32 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { FolderPlus, RefreshCw, X } from 'lucide-react'
 import type { HelperStatus, ScanScope, Settings } from '@shared/types'
 import { api } from '../api'
-import { Button, IconButton, Page, Progress, TextInput } from '../components/ui'
+import { Button, IconButton, Page, Progress, Tabs, TextInput } from '../components/ui'
 import { fail, notify, updateSettings, useData } from '../state/data'
+import { go, type SettingsTab } from '../state/nav'
+import { Backup, Phone, Smart, Storage } from './SettingsMore'
 
 type FolderList = 'extraMusicFolders' | 'movieFolders' | 'tvFolders' | 'audiobookFolders' | 'readingFolders' | 'photoFolders'
 
-export function SettingsView() {
+const TABS: { value: SettingsTab; label: string }[] = [{ value: 'general', label: 'General' }, { value: 'storage', label: 'Storage' }, { value: 'backup', label: 'Backup' }, { value: 'phone', label: 'Phone' }, { value: 'smart', label: 'Voices and captions' }]
+
+export function SettingsView({ tab }: { tab: SettingsTab }) {
+  const settings = useData((s) => s.settings)
+  if (!settings) return null
+  return (
+    <Page title="Settings" actions={<Tabs value={tab} options={TABS} onChange={(t) => go({ name: 'settings', tab: t })} />}>
+      {tab === 'storage' ? <Storage /> : tab === 'backup' ? <Backup settings={settings} /> : tab === 'phone' ? <Phone /> : tab === 'smart' ? <Smart /> : <General />}
+    </Page>
+  )
+}
+
+function General() {
   const { settings, scans } = useData()
   if (!settings) return null
   const rescan = (scope: ScanScope) => (
     <Button icon={RefreshCw} disabled={scans[scope]?.running} onClick={() => api.scan(scope).catch(fail)}>{scans[scope]?.running ? 'Scanning…' : 'Scan now'}</Button>
   )
   return (
-    <Page title="Settings">
       <div className="flex max-w-3xl flex-col">
         <Updates settings={settings} />
         <Section title="Music" note={scans.music && !scans.music.running ? scans.music.message : 'Downloads are saved in the first folder.'} action={rescan('music')}>
@@ -34,7 +47,6 @@ export function SettingsView() {
         <TmdbKey saved={settings.tmdbKey} />
         <Helpers />
       </div>
-    </Page>
   )
 }
 
@@ -48,16 +60,16 @@ function Updates({ settings }: { settings: Settings }) {
     : state === 'ready' ? `Marquee ${update.next} is ready. It installs when you close the app.`
     : state === 'error' ? update.error
     : state === 'unsupported' ? 'This copy can’t update itself. Install Marquee with its setup file.'
-    : !update.hasKey ? 'Paste your update key once, and new versions arrive by themselves from then on.'
+    : update.needsKey ? 'The place updates come from is private. Paste a key once, and new versions arrive by themselves.'
     : state === 'current' ? 'You have the newest version.' : null
   return (
     <Section title={`Marquee ${update.version}`} note={text} action={
       state === 'ready' ? <Button tone="bulb" onClick={() => api.restartToUpdate().catch(fail)}>Restart now</Button>
-      : state === 'unsupported' || !update.hasKey ? null
+      : state === 'unsupported' ? null
       : <Button icon={RefreshCw} disabled={state === 'checking' || state === 'downloading'} onClick={() => api.checkForUpdate().catch(fail)}>Check for updates</Button>}>
       {state === 'downloading' && <Progress value={update.progress} />}
       <label className="flex items-center gap-2.5"><input type="checkbox" className="size-4 accent-bulb" checked={settings.autoUpdate} onChange={(e) => updateSettings({ autoUpdate: e.target.checked }).catch(fail)} />Get new versions automatically</label>
-      {state !== 'unsupported' && <UpdateKey saved={update.hasKey} />}
+      {(update.needsKey || update.hasKey) && <UpdateKey saved={update.hasKey} />}
     </Section>
   )
 }
@@ -93,7 +105,7 @@ function UpdateKey({ saved }: { saved: boolean }) {
   )
 }
 
-const Section = ({ title, note, action, children }: { title: string; note?: ReactNode; action?: ReactNode; children: ReactNode }) => (
+export const Section = ({ title, note, action, children }: { title: string; note?: ReactNode; action?: ReactNode; children: ReactNode }) => (
   <section className="flex flex-col gap-3 border-t border-line py-6 first:border-0 first:pt-0">
     <div className="flex items-start justify-between gap-4"><div><h2 className="text-base font-bold">{title}</h2>{note && <p className="mt-0.5 leading-relaxed text-dim">{note}</p>}</div>{action}</div>
     {children}

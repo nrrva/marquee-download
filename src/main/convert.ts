@@ -41,7 +41,7 @@ export async function addConvertFiles(given: string[] | null): Promise<ConvertFi
   return out
 }
 
-const pathOf = (id: string): string => { const path = files.get(id); if (!path) throw new Error('Add that file again.'); return path }
+export const pathOf = (id: string): string => { const path = files.get(id); if (!path) throw new Error('Add that file again.'); return path }
 
 /** Never writes over anything: a second copy becomes "name (2)". */
 function freeName(id: string, extension: string, folder: string | null, tail = ''): string {

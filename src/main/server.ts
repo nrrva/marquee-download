@@ -41,6 +41,8 @@ export const designUrl = (id: number) => `${base}/design/${id}`
 export const toolUrl = (id: string) => `${base}/tool/${id}`
 export const filmUrl = (id: string) => `${base}/film/${id}`
 export const filmFileUrl = (name: string | null) => (name ? `${base}/filmfile/${name}` : null)
+export const backdropUrl = (name: string) => `${base}/backdrop/${name}`
+export const modelUrl = (name: string) => `${base}/model/${name}`
 export const imageUrl = (name: string | null) => (name ? `${base}/image/${name}` : null)
 export const liveUrl = (id: number, params: Record<string, string | number>) =>
   `${base}/live/${id}?${new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]))}`
@@ -61,7 +63,7 @@ export function parseRange(header: string | undefined, size: number): RangeResul
   return start > end || start >= size ? 'invalid' : { start, end }
 }
 
-async function sendFile(file: string, request: IncomingMessage, response: ServerResponse): Promise<void> {
+export async function sendFile(file: string, request: IncomingMessage, response: ServerResponse): Promise<void> {
   const { size } = await stat(file)
   const range = parseRange(request.headers.range, size)
   if (range === 'invalid') {
@@ -96,6 +98,8 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
     return
   }
   if (kind === 'image') return sendFile(join(paths.images, basename(item)), request, response)
+  if (kind === 'backdrop') return sendFile(join(paths.backdrop, basename(item)), request, response)
+  if (kind === 'model') return sendFile(join(paths.models, basename(item)), request, response)
   if (kind === 'film') return sendFile(filmPath(item), request, response)
   if (kind === 'filmfile') return sendFile(join(paths.film, basename(item)), request, response)
   if (kind === 'frames') return pipeFrames(item, url.searchParams, response)

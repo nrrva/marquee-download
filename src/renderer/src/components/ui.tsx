@@ -4,10 +4,10 @@ import { Music2, Search, X, type LucideIcon } from 'lucide-react'
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { icon?: LucideIcon; tone?: 'bulb' | 'plain' | 'ghost' | 'bad'; big?: boolean }
 
 const TONES = {
-  bulb: 'bg-bulb text-black hover:bg-[#ffce70]',
-  plain: 'bg-raised text-text hover:bg-[#2a2a32]',
+  bulb: 'bg-bulb text-ink hover:bg-bulb-hi',
+  plain: 'bg-raised text-text hover:bg-hover',
   ghost: 'text-dim hover:text-text hover:bg-raised',
-  bad: 'bg-raised text-bad hover:bg-[#3a2325]'
+  bad: 'bg-raised text-bad hover:bg-bad-bg'
 }
 
 export function Button({ icon: Icon, tone = 'plain', big, className = '', children, ...rest }: ButtonProps) {
@@ -30,8 +30,8 @@ export function IconButton({ icon: Icon, label, active, size = 18, className = '
   )
 }
 
-export function Range({ value, max, onChange, onCommit, label, className = '' }:
-  { value: number; max: number; onChange?: (v: number) => void; onCommit?: (v: number) => void; label: string; className?: string }) {
+export function Range({ value, max, step = 'any', onChange, onCommit, label, className = '' }:
+  { value: number; max: number; step?: number | 'any'; onChange?: (v: number) => void; onCommit?: (v: number) => void; label: string; className?: string }) {
   const [held, setHeld] = useState<number | null>(null)
   const shown = held ?? value
   const commit = () => {
@@ -39,7 +39,7 @@ export function Range({ value, max, onChange, onCommit, label, className = '' }:
     setHeld(null)
   }
   return (
-    <input type="range" aria-label={label} className={`range ${className}`} min={0} max={max || 1} step="any" value={Math.min(shown, max || 1)} disabled={!max}
+    <input type="range" aria-label={label} className={`range ${className}`} min={0} max={max || 1} step={step} value={Math.min(shown, max || 1)} disabled={!max}
       style={{ '--fill': `${max ? Math.min(100, (shown / max) * 100) : 0}%` } as CSSProperties}
       onChange={(e) => {
         const v = Number(e.target.value)
@@ -144,7 +144,7 @@ export function Menu({ at, items, onClose }: { at: { x: number; y: number }; ite
       }}>
       {items.map(({ label, icon: Icon, run, bad }) => (
         <button key={label} type="button" role="menuitem" onClick={() => { onClose(); run() }}
-          className={`flex h-9 w-full items-center gap-3 rounded px-2.5 text-left hover:bg-[#2d2d35] focus:bg-[#2d2d35] focus:outline-none ${bad ? 'text-bad' : ''}`}>
+          className={`flex h-9 w-full items-center gap-3 rounded px-2.5 text-left hover:bg-hover focus:bg-hover focus:outline-none ${bad ? 'text-bad' : ''}`}>
           <Icon size={16} aria-hidden />{label}
         </button>
       ))}
@@ -177,7 +177,7 @@ export function Tabs<T extends string>({ value, options, onChange }: { value: T;
 }
 
 export const Progress = ({ value, className = '' }: { value: number; className?: string }) => (
-  <div role="progressbar" aria-valuenow={Math.round(value * 100)} className={`h-1 overflow-hidden rounded-full bg-[#33333b] ${className}`}>
+  <div role="progressbar" aria-valuenow={Math.round(value * 100)} className={`h-1 overflow-hidden rounded-full bg-track ${className}`}>
     <div className="h-full rounded-full bg-bulb transition-[width] duration-200" style={{ width: `${Math.min(1, Math.max(0, value)) * 100}%` }} />
   </div>
 )

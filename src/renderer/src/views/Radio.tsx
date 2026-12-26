@@ -41,7 +41,7 @@ export function RadioView() {
           <Button type="submit" tone="bulb" className="h-11!">Search</Button>
         </form>
         <div className="flex flex-wrap gap-2">
-          {GENRES.map((g) => <button key={g} type="button" aria-pressed={active === g} onClick={() => { setQuery(''); load(active === g ? '' : g) }} className={`h-8 rounded-full px-3.5 capitalize ${active === g ? 'bg-bulb font-semibold text-black' : 'bg-card text-dim hover:text-text'}`}>{g}</button>)}
+          {GENRES.map((g) => <button key={g} type="button" aria-pressed={active === g} onClick={() => { setQuery(''); load(active === g ? '' : g) }} className={`h-8 rounded-full px-3.5 capitalize ${active === g ? 'bg-bulb font-semibold text-ink' : 'bg-card text-dim hover:text-text'}`}>{g}</button>)}
         </div>
       </div>
       {saved.length > 0 && !active && <section className="flex flex-col gap-3"><h2 className="text-lg font-bold">Your stations</h2>{list(saved)}</section>}

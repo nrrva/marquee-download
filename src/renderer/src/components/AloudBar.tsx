@@ -33,7 +33,7 @@ export function AloudBar() {
       ) : (
         <>
           <IconButton icon={SkipBack} label="Previous sentence" onClick={() => stepAloud(-1)} />
-          <button type="button" aria-label={playing ? 'Pause reading' : 'Read aloud'} onClick={toggleAloud} className="flex size-9 items-center justify-center rounded-full bg-text text-black hover:bg-bulb">
+          <button type="button" aria-label={playing ? 'Pause reading' : 'Read aloud'} onClick={toggleAloud} className="flex size-9 items-center justify-center rounded-full bg-text text-page hover:bg-bulb">
             {waiting ? <LoaderCircle size={18} className="animate-spin" /> : playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="ml-0.5" />}
           </button>
           <IconButton icon={SkipForward} label="Next sentence" onClick={() => stepAloud(1)} />

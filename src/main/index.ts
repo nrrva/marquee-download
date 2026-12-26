@@ -1,18 +1,23 @@
 import { appendFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { app, BrowserWindow, desktopCapturer, dialog, Menu, session, shell } from 'electron'
+import { finishRestore, startBackups } from './backup'
 import { closeDatabase, openDatabase } from './db'
 import { resumeDownloads } from './downloads'
 import { emit } from './events'
 import { getHelpers, installHelpers, onHelpersReady } from './helpers'
 import { databaseWorks, registerIpc } from './ipc'
+import { closeMail } from './mail'
 import { createDataFolders, paths } from './paths'
+import { startPhone, stopPhone } from './phone'
 import { refreshPodcasts } from './podcasts'
 import { killAll } from './proc'
 import { scan } from './scan'
 import { startServer, stopServer } from './server'
+import { getSettings } from './settings'
 import { startReminders } from './tasks'
 import { installOnExit, startUpdates } from './updates'
+import { watchForLock, wipeClipboard } from './vault'
 
 const smokeTest = process.argv.includes('--smoke-test')
 if (smokeTest) app.setPath('userData', join(app.getPath('temp'), `marquee-smoke-${process.pid}`))
@@ -83,6 +88,7 @@ async function start(): Promise<void> {
   await app.whenReady()
   Menu.setApplicationMenu(null)
   createDataFolders()
+  finishRestore()
   openDatabase(paths.database)
   await startServer()
   registerIpc()
@@ -104,6 +110,9 @@ async function start(): Promise<void> {
     main.focus()
   })
   startUpdates(() => main.close())
+  startBackups()
+  watchForLock()
+  if (getSettings().phoneAccess) void startPhone()
   const helpers = installHelpers(false)
   void resumeDownloads()
   void scan('music')
@@ -148,6 +157,9 @@ async function runSmokeTest(main: BrowserWindow): Promise<void> {
 function quit(code: number): void {
   killAll()
   stopServer()
+  void stopPhone()
+  closeMail()
+  wipeClipboard()
   closeDatabase()
   if (code === 0 && installOnExit()) return
   app.exit(code)

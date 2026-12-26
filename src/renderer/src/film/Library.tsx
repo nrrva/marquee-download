@@ -40,8 +40,8 @@ function Media() {
             <button type="button" draggable={!m.missing} onDragStart={(e) => e.dataTransfer.setData('text/film-media', m.id)} onDoubleClick={() => !m.missing && place([m])} title={`${m.name}\nDrag to the timeline, or double-click to add`} className="w-full text-left">
               <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded bg-raised text-faint">
                 {m.kind === 'image' ? <img src={m.url} alt="" className="size-full object-cover" /> : m.strip ? <span className="size-full" style={{ backgroundImage: `url("${m.strip}")`, backgroundSize: `${m.stripCount * 100}% 100%`, backgroundPosition: `${(Math.floor(m.stripCount * 0.3) / Math.max(1, m.stripCount - 1)) * 100}% 0` }} /> : m.kind === 'audio' ? <Music2 size={22} /> : <Film size={22} />}
-                {m.duration > 0 && <span className="absolute right-1 bottom-1 rounded bg-black/75 px-1 text-[11px] text-text tabular-nums">{clock(m.duration)}</span>}{used.has(m.id) && <span className="absolute top-1 left-1 rounded bg-bulb px-1 text-[10px] font-bold text-black">Used</span>}
-                {m.preparing !== null && <span className="absolute inset-0 flex items-center justify-center bg-black/70 text-xs text-text">Preparing {Math.round(m.preparing * 100)}%</span>}{m.missing && <span className="absolute inset-0 flex items-center justify-center bg-black/80 text-xs text-bad">File moved</span>}
+                {m.duration > 0 && <span className="absolute right-1 bottom-1 rounded bg-black/75 px-1 text-[11px] text-white tabular-nums">{clock(m.duration)}</span>}{used.has(m.id) && <span className="absolute top-1 left-1 rounded bg-bulb px-1 text-[10px] font-bold text-ink">Used</span>}
+                {m.preparing !== null && <span className="absolute inset-0 flex items-center justify-center bg-black/70 text-xs text-white">Preparing {Math.round(m.preparing * 100)}%</span>}{m.missing && <span className="absolute inset-0 flex items-center justify-center bg-black/80 text-xs text-bad">File moved</span>}
               </div>
               <div className="mt-1 truncate text-xs">{m.name}</div>
             </button>
@@ -100,7 +100,7 @@ const TEXTS: [string, Partial<TextStyle>, Partial<Clip>][] = [
 const Texts = () => (
   <div className="grid grid-cols-2 gap-2">
     {TEXTS.map(([name, style, extra]) => (
-      <button key={name} type="button" onClick={() => addAtPlayhead('text', name === 'Credits' ? 8 : 4, { name, text: { ...TEXT, text: 'Your text', ...style }, ...extra })} className="flex h-20 items-center justify-center overflow-hidden rounded bg-[#24242b] px-2 text-center ring-bulb hover:ring-2">
+      <button key={name} type="button" onClick={() => addAtPlayhead('text', name === 'Credits' ? 8 : 4, { name, text: { ...TEXT, text: 'Your text', ...style }, ...extra })} className="flex h-20 items-center justify-center overflow-hidden rounded bg-line px-2 text-center ring-bulb hover:ring-2">
         <span style={{ fontFamily: style.font ?? 'Arial', fontWeight: style.bold === false ? 400 : 700, color: style.color ?? '#fff', fontSize: 17, textTransform: style.caps ? 'uppercase' : undefined, background: style.box ? '#000a' : undefined, padding: style.box ? '2px 7px' : 0, borderRadius: 4, WebkitTextStroke: style.outline ? '4px #000' : undefined, paintOrder: 'stroke' }}>{name}</span>
       </button>
     ))}
@@ -109,7 +109,7 @@ const Texts = () => (
 
 const ShapePanel = () => (
   <div className="flex flex-col gap-4">
-    <div className="grid grid-cols-3 gap-2">{([['rect', '■', 500, 300], ['ellipse', '●', 400, 400], ['arrow', '➜', 420, 260], ['star', '★', 400, 400], ['heart', '♥', 400, 380]] as const).map(([type, mark, w, h]) => <button key={type} type="button" aria-label={`Add ${type}`} onClick={() => addAtPlayhead('shape', 4, { name: 'Shape', shape: { type, color: '#ffbf47', w, h }, animIn: { type: 'pop', duration: 0.4 } })} className="flex h-16 items-center justify-center rounded bg-raised text-3xl text-bulb hover:bg-[#2a2a32]">{mark}</button>)}</div>
+    <div className="grid grid-cols-3 gap-2">{([['rect', '■', 500, 300], ['ellipse', '●', 400, 400], ['arrow', '➜', 420, 260], ['star', '★', 400, 400], ['heart', '♥', 400, 380]] as const).map(([type, mark, w, h]) => <button key={type} type="button" aria-label={`Add ${type}`} onClick={() => addAtPlayhead('shape', 4, { name: 'Shape', shape: { type, color: '#ffbf47', w, h }, animIn: { type: 'pop', duration: 0.4 } })} className="flex h-16 items-center justify-center rounded bg-raised text-3xl text-bulb hover:bg-hover">{mark}</button>)}</div>
     <div><p className="mb-2 text-dim">Stickers</p><div className="grid grid-cols-6 gap-1">{[...'😂😍😎🤯😱🥳👍👏🔥✨💯❤🎉🎵🎬📍⚡💀👀🙌🚀🏆🐟🌲'].map((e) => <button key={e} type="button" aria-label={`Add ${e}`} onClick={() => addAtPlayhead('text', 3, { name: 'Sticker', text: { ...TEXT, text: e, size: 200, shadow: 0 }, animIn: { type: 'pop', duration: 0.4 }, loop: 'float' })} className="flex aspect-square items-center justify-center rounded text-xl hover:bg-raised">{e}</button>)}</div></div>
   </div>
 )
@@ -119,13 +119,13 @@ const Transitions = () => {
   const go = (type: (typeof TRANSITIONS)[number][0] | null) => applyTransition(type ? { type, duration: 0.8 } : null, everywhere)
   return (
     <div className="flex flex-col gap-3"><label className="flex items-center gap-2 text-dim"><input type="checkbox" checked={everywhere} onChange={(e) => setEverywhere(e.target.checked)} className="size-4 accent-bulb" />Use between every clip</label>
-      <div className="grid grid-cols-2 gap-1.5"><button type="button" onClick={() => go(null)} className="h-10 rounded bg-raised hover:bg-[#2a2a32]">None</button>{TRANSITIONS.map(([type, label]) => <button key={type} type="button" onClick={() => go(type)} className="h-10 rounded bg-raised px-1 text-[13px] hover:bg-[#2a2a32]">{label}</button>)}</div></div>
+      <div className="grid grid-cols-2 gap-1.5"><button type="button" onClick={() => go(null)} className="h-10 rounded bg-raised hover:bg-hover">None</button>{TRANSITIONS.map(([type, label]) => <button key={type} type="button" onClick={() => go(type)} className="h-10 rounded bg-raised px-1 text-[13px] hover:bg-hover">{label}</button>)}</div></div>
   )
 }
 
 const Looks = () => (
   <div className="flex flex-col gap-3"><p className="leading-relaxed text-dim">Adds a layer that colors everything beneath it. To color one clip, select it and use Color on the right.</p>
-    <div className="grid grid-cols-2 gap-1.5">{LOOKS.slice(1).map(([name, look]) => <button key={name} type="button" onClick={() => { const { vignette = 0, ...adjust } = look; addAtPlayhead('adjust', 5, { name, adjust: { ...NO_ADJUST, ...adjust }, vignette }) }} className="h-10 rounded bg-raised hover:bg-[#2a2a32]">{name}</button>)}</div></div>
+    <div className="grid grid-cols-2 gap-1.5">{LOOKS.slice(1).map(([name, look]) => <button key={name} type="button" onClick={() => { const { vignette = 0, ...adjust } = look; addAtPlayhead('adjust', 5, { name, adjust: { ...NO_ADJUST, ...adjust }, vignette }) }} className="h-10 rounded bg-raised hover:bg-hover">{name}</button>)}</div></div>
 )
 
 function CaptionPanel() {

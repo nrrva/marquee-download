@@ -30,6 +30,19 @@ let context: AudioContext | null = null
 let fades: GainNode[] = []
 let filters: BiquadFilterNode[] = []
 let preamp: GainNode
+let ear: AnalyserNode | null = null
+
+/** How loud each part of the sound is now, low notes first, 0..1. Null in silence. */
+export function levels(count: number): number[] | null {
+  if (!ear || !decks.some((d) => !d.paused)) return null
+  const data = new Uint8Array(ear.frequencyBinCount)
+  ear.getByteFrequencyData(data)
+  return Array.from({ length: count }, (_, i) => {
+    const at = (n: number) => Math.floor(2 * (340 ** (n / count)))
+    const part = data.subarray(at(i), Math.max(at(i) + 1, at(i + 1)))
+    return part.reduce((m, v) => Math.max(m, v), 0) / 255
+  })
+}
 
 /** Builds the sound path on first use. */
 export function openSound(): void {
@@ -42,6 +55,8 @@ export function openSound(): void {
   let node: AudioNode = preamp
   for (const filter of filters) node = node.connect(filter)
   node.connect(limiter).connect(context.destination)
+  ear = new AnalyserNode(context, { fftSize: 2048, smoothingTimeConstant: 0.6 })
+  limiter.connect(ear)
   fades = decks.map((deck) => {
     const gain = context!.createGain()
     context!.createMediaElementSource(deck).connect(gain).connect(preamp)

@@ -34,11 +34,13 @@ const api = {
   scan: 1, readyToClose: 1, getSettings: 1, saveSettings: 1, pickFolder: 1, getPicturesFolder: 1, checkTmdbKey: 1,
   getHelpers: 1, installHelpers: 1, updateYtDlp: 1,
   getSpeechPacks: 1, installSpeechPack: 1, removeSpeechPack: 1, speak: 1, transcribeFilm: 1, stopSpeech: 1,
+  getStorage: 1, clearStorage: 1, pickFiles: 1, saveFileAs: 1, saveFilesAs: 1, getBackup: 1, backupNow: 1, restoreBackup: 1, getVaultState: 1, createVault: 1, openVault: 1, readVault: 1, saveVault: 1, lockVault: 1, changeVaultPassword: 1, eraseVault: 1, copySecret: 1, countLeaks: 1, getPhone: 1, setPhone: 1, forgetPhones: 1, setNowPlaying: 1, getMailAccounts: 1, addMailAccount: 1, removeMailAccount: 1, getMailFolders: 1, getMail: 1, getMailMessage: 1, saveMailAttachment: 1, flagMail: 1, moveMail: 1, sendMail: 1, getShows: 1, getShow: 1, createShow: 1, saveShow: 1, deleteShow: 1, prepareCutout: 1, transcribeConvert: 1,
+  setWindowColors: 1, pickBackdrop: 1, getBackdropUrl: 1,
   getUpdate: 1, checkForUpdate: 1, setUpdateKey: 1, restartToUpdate: 1
 } satisfies Record<ApiName, 1>
 
 const events = {
-  downloads: 1, helpers: 1, update: 1, 'speech-packs': 1, 'speech-progress': 1, scan: 1, 'music-changed': 1, 'video-changed': 1, 'podcasts-changed': 1, 'books-changed': 1, 'reads-changed': 1, 'photos-changed': 1, 'tasks-changed': 1, 'tool-progress': 1, 'film-media': 1, 'convert-progress': 1, closing: 1
+  downloads: 1, helpers: 1, update: 1, 'speech-packs': 1, 'speech-progress': 1, scan: 1, 'music-changed': 1, 'video-changed': 1, 'podcasts-changed': 1, 'books-changed': 1, 'reads-changed': 1, 'photos-changed': 1, 'tasks-changed': 1, 'tool-progress': 1, 'film-media': 1, 'convert-progress': 1, closing: 1, backup: 1, 'vault-locked': 1, remote: 1, 'mail-new': 1, 'cutout-progress': 1
 } satisfies Record<EventName, 1>
 
 export const API_NAMES = Object.keys(api) as ApiName[]

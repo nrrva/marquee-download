@@ -16,6 +16,13 @@ const COVERS: { match: RegExp; label: string; view: View }[] = [
   { match: /audible|audiobook/i, label: 'Audiobooks', view: { name: 'books' } },
   { match: /kindle|scribd|everand|kobo|comixology|shonen|manga/i, label: 'Reading', view: { name: 'reading' } },
   { match: /icloud|google one|photos|dropbox/i, label: 'Photos', view: { name: 'photos' } },
+  { match: /adobe acrobat|smallpdf|ilovepdf|docusign|pdf/i, label: 'PDF tools', view: { name: 'pdf' } },
+  { match: /1password|lastpass|dashlane|nordpass|keeper|bitwarden/i, label: 'Passwords', view: { name: 'vault' } },
+  { match: /backblaze|carbonite|idrive/i, label: 'Backup', view: { name: 'settings', tab: 'backup' } },
+  { match: /superhuman|spark mail|outlook/i, label: 'Email', view: { name: 'mail' } },
+  { match: /powerpoint|prezi|pitch|beautiful\.ai/i, label: 'Presentations', view: { name: 'slides' } },
+  { match: /remove\.?bg/i, label: 'the Photo editor', view: { name: 'studio' } },
+  { match: /otter|rev$|descript/i, label: 'the Video editor', view: { name: 'tools' } },
   { match: /microsoft 365|office|word/i, label: 'Documents', view: { name: 'documents' } },
   { match: /excel/i, label: 'Spreadsheets', view: { name: 'sheets' } },
   { match: /photoshop|adobe|canva|lightroom/i, label: 'the Photo editor', view: { name: 'studio' } },
@@ -110,7 +117,7 @@ export function SubscriptionsView() {
               <select value={draft.cycle} onChange={(e) => setDraft({ ...draft, cycle: e.target.value as Draft['cycle'] })} className="h-9 rounded-md border border-line bg-bg px-3 text-text outline-none focus:border-bulb"><option value="month">Monthly</option><option value="year">Yearly</option></select>
             </label>
           </div>
-          <label className="flex flex-col gap-1.5 text-dim">Next renewal (optional)<TextInput type="date" className="w-full text-text scheme-dark" value={draft.renewsOn ?? ''} onChange={(e) => setDraft({ ...draft, renewsOn: e.target.value || null })} /></label>
+          <label className="flex flex-col gap-1.5 text-dim">Next renewal (optional)<TextInput type="date" className="w-full text-text" value={draft.renewsOn ?? ''} onChange={(e) => setDraft({ ...draft, renewsOn: e.target.value || null })} /></label>
           {draft.id && <button type="button" onClick={() => api.deleteSubscription(draft.id!).then(() => { setDraft(null); return refresh() }, fail)} className="self-start text-bad hover:underline">Remove from list</button>}
         </FormModal>
       )}

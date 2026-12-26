@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { ArtistView } from './components/FindMusic'
+import { Backdrop } from './components/Backdrop'
 import { PlayerBar } from './components/PlayerBar'
 import { SidePanel } from './components/SidePanel'
 import { Sidebar } from './components/Sidebar'
@@ -22,6 +23,8 @@ import { SettingsView } from './views/Settings'
 import { StudyView } from './views/Study'
 import { SubscriptionsView } from './views/Subscriptions'
 import { TasksView } from './views/Tasks'
+import { ThemesView } from './views/Themes'
+import { VaultView } from './views/Vault'
 import { TitleModal } from './views/TitleModal'
 import { VideoPlayer } from './views/VideoPlayer'
 import { VideoView } from './views/Video'
@@ -32,6 +35,9 @@ const SheetsView = lazy(() => import('./views/Sheets'))
 const ConvertView = lazy(() => import('./views/Convert'))
 const VideoToolsView = lazy(() => import('./views/VideoTools'))
 const BudgetView = lazy(() => import('./views/Budget'))
+const MailView = lazy(() => import('./views/Mail'))
+const PdfView = lazy(() => import('./views/Pdf'))
+const SlidesView = lazy(() => import('./views/Slides'))
 const StudioView = lazy(() => import('./views/Studio'))
 
 export function App() {
@@ -46,7 +52,7 @@ export function App() {
       if (useNav.getState().watching || useNav.getState().readingId !== null) return
       const target = e.target as HTMLElement
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) && (target as HTMLInputElement).type !== 'range') return
-      if (target.isContentEditable || target.closest('[role=grid]') || ['studio', 'tools'].includes(useNav.getState().view.name)) return
+      if (target.isContentEditable || target.closest('[role=grid]') || ['studio', 'tools', 'slides', 'pdf'].includes(useNav.getState().view.name)) return
       if (e.key === ' ' && target.tagName !== 'BUTTON') { e.preventDefault(); toggle() }
       else if (e.ctrlKey && e.key === 'ArrowRight') skip(10)
       else if (e.ctrlKey && e.key === 'ArrowLeft') skip(-10)
@@ -63,14 +69,15 @@ export function App() {
 
   return (
     <div className="flex h-full flex-col">
+      <Backdrop />
       <div className="flex min-h-0 flex-1">
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="drag flex h-14 shrink-0 items-center px-5">
             {/* The editors have their own way back, to their list of files. */}
-            {!['documents', 'sheets', 'studio'].includes(view.name) && <IconButton icon={ArrowLeft} label="Back" onClick={goBack} disabled={!back.length} />}
+            {!['documents', 'sheets', 'studio', 'slides'].includes(view.name) && <IconButton icon={ArrowLeft} label="Back" onClick={goBack} disabled={!back.length} />}
           </div>
-          <main ref={scroller} key={key} className="relative min-h-0 flex-1 overflow-y-auto">
+          <main ref={scroller} key={key} className={`relative min-h-0 flex-1 overflow-y-auto ${['studio', 'tools'].includes(view.name) ? 'always-dark' : ['documents', 'sheets', 'slides', 'pdf', 'mail'].includes(view.name) ? 'solid' : ''}`}>
             {loaded && (
               view.name === 'home' ? <HomeView />
               : view.name === 'music' ? <MusicView tab={view.tab} scroller={scroller} />
@@ -94,8 +101,13 @@ export function App() {
               : view.name === 'study' ? <StudyView />
               : view.name === 'budget' ? <Suspense><BudgetView /></Suspense>
               : view.name === 'subscriptions' ? <SubscriptionsView />
+              : view.name === 'themes' ? <ThemesView />
+              : view.name === 'vault' ? <VaultView />
+              : view.name === 'mail' ? <Suspense><MailView /></Suspense>
+              : view.name === 'pdf' ? <Suspense><PdfView /></Suspense>
+              : view.name === 'slides' ? <Suspense><SlidesView /></Suspense>
               : view.name === 'downloads' ? <DownloadsView />
-              : <SettingsView />
+              : <SettingsView tab={view.tab ?? 'general'} />
             )}
           </main>
         </div>

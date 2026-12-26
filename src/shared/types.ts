@@ -457,6 +457,89 @@ export interface Settings {
   tmdbKey: string
   audioFormat: 'm4a' | 'mp3'
   autoUpdate: boolean
+  /** Null until a backup folder is chosen. */
+  backupFolder: string | null
+  /** Copy music, books and photos too, not only what's made in Marquee. */
+  backupFiles: boolean
+  phoneAccess: boolean
+}
+
+export interface StorageItem {
+  id: string
+  label: string
+  note: string
+  bytes: number
+  count: number | null
+  /** What clearing it does, when it can be cleared. */
+  clear: string | null
+}
+export interface StorageReport { free: number; total: number; items: StorageItem[]; averageSong: number }
+
+export interface BackupStatus {
+  copies: { name: string; at: number; bytes: number }[]
+  running: boolean
+  message: string | null
+  error: boolean
+}
+
+export type VaultKind = 'login' | 'card' | 'note'
+export interface VaultItem {
+  id: string
+  kind: VaultKind
+  title: string
+  username: string
+  password: string
+  url: string
+  /** The secret behind six-digit sign-in codes. */
+  totp: string
+  notes: string
+  favorite: boolean
+  card: { number: string; holder: string; expiry: string; code: string } | null
+  history: { password: string; at: number }[]
+  updatedAt: number
+}
+
+export interface PhoneStatus { on: boolean; url: string | null; qr: string | null; pin: string; phones: number; error: string | null }
+export interface NowPlaying { title: string; artist: string; art: string | null; playing: boolean; volume: number }
+export type RemoteAction = { do: 'toggle' | 'next' | 'previous' } | { do: 'volume'; value: number } | { do: 'play'; trackId: number }
+
+export interface MailAccount { id: number; email: string; name: string; imapHost: string; imapPort: number; smtpHost: string; smtpPort: number }
+export interface MailFolder { path: string; name: string; use: 'inbox' | 'sent' | 'drafts' | 'archive' | 'junk' | 'trash' | null; unread: number }
+export interface MailAddress { name: string; email: string }
+export interface MailSummary { uid: number; from: MailAddress; to: MailAddress[]; subject: string; date: number; seen: boolean; flagged: boolean; attachment: boolean }
+export interface MailMessage extends MailSummary {
+  cc: MailAddress[]
+  html: string | null
+  text: string
+  messageId: string
+  references: string[]
+  attachments: { index: number; name: string; bytes: number }[]
+}
+export interface MailDraft {
+  to: string
+  cc: string
+  bcc: string
+  subject: string
+  html: string
+  text: string
+  inReplyTo: string | null
+  references: string[]
+  attachments: PickedFile[]
+}
+
+export interface PickedFile { name: string; data: Uint8Array }
+
+export interface ShowInfo { id: number; title: string; updatedAt: number; first: string | null }
+
+export interface Look {
+  theme: string
+  /** Replaces the theme's own accent color. */
+  accent: string | null
+  backdrop: string
+  /** 0..100: how much of the theme's color covers the background. */
+  dim: number
+  blur: number
+  motion: boolean
 }
 
 export interface UpdateStatus {
@@ -468,8 +551,10 @@ export interface UpdateStatus {
   progress: number
   error: string | null
   checkedAt: number | null
-  /** Whether the GitHub key that unlocks updates has been entered. */
+  /** Whether a GitHub key has been entered. */
   hasKey: boolean
+  /** The place updates come from is private, so a key is required. */
+  needsKey: boolean
 }
 
 export type HelperName = 'yt-dlp' | 'ffmpeg' | 'deno'
@@ -712,6 +797,67 @@ export interface Api {
   transcribeFilm(mediaId: string, anyLanguage: boolean, from: number, duration: number): Word[]
   stopSpeech(): void
 
+  getStorage(): StorageReport
+  clearStorage(id: string): void
+
+  /** Opens a file picker and reads what was chosen. */
+  pickFiles(title: string, extensions: string[], many: boolean): PickedFile[]
+  /** Asks where to save. Returns the file's name, or null when canceled. */
+  saveFileAs(name: string, data: Uint8Array): string | null
+  /** Asks for a folder and writes every file there. Returns the folder's name. */
+  saveFilesAs(files: PickedFile[]): string | null
+
+  getBackup(): BackupStatus
+  backupNow(): void
+  /** Brings back a copy and restarts Marquee. */
+  restoreBackup(name: string): void
+
+  getVaultState(): 'none' | 'locked' | 'open'
+  createVault(password: string): void
+  openVault(password: string): VaultItem[]
+  readVault(): VaultItem[]
+  saveVault(items: VaultItem[]): void
+  lockVault(): void
+  changeVaultPassword(before: string, after: string): void
+  eraseVault(): void
+  /** Copies a password and clears it from the clipboard 30 seconds later. */
+  copySecret(text: string): void
+  /** How many known leaks each password is in. Only the first 5 characters of a scrambled copy are sent. */
+  countLeaks(passwords: string[]): number[]
+
+  getPhone(): PhoneStatus
+  setPhone(on: boolean): PhoneStatus
+  forgetPhones(): PhoneStatus
+  setNowPlaying(now: NowPlaying | null): void
+
+  getMailAccounts(): MailAccount[]
+  /** Signs in first, and saves only when that works. */
+  addMailAccount(account: Omit<MailAccount, 'id'>, password: string): number
+  removeMailAccount(id: number): void
+  getMailFolders(accountId: number): MailFolder[]
+  getMail(accountId: number, folder: string, before: number, search: string): { messages: MailSummary[]; more: boolean }
+  getMailMessage(accountId: number, folder: string, uid: number): MailMessage
+  saveMailAttachment(accountId: number, folder: string, uid: number, index: number): string | null
+  flagMail(accountId: number, folder: string, uids: number[], flag: 'seen' | 'flagged', on: boolean): void
+  moveMail(accountId: number, folder: string, uids: number[], to: string): void
+  sendMail(accountId: number, draft: MailDraft): void
+
+  getShows(): ShowInfo[]
+  getShow(id: number): { title: string; content: string } | null
+  createShow(title: string, content: string): number
+  saveShow(id: number, title: string, content: string): void
+  deleteShow(id: number): void
+
+  /** Downloads a picture model the first time, then returns its address. */
+  prepareCutout(quality: 'fast' | 'best'): string
+  /** Words spoken in a file on the Convert page. */
+  transcribeConvert(id: string, anyLanguage: boolean): Word[]
+
+  setWindowColors(background: string, symbols: string): void
+  /** Asks for a picture or video to put behind the app. False when canceled. */
+  pickBackdrop(): boolean
+  getBackdropUrl(): string | null
+
   getUpdate(): UpdateStatus
   checkForUpdate(): UpdateStatus
   setUpdateKey(key: string): void
@@ -734,6 +880,12 @@ export interface Events {
   'speech-progress': number
   scan: ScanStatus
   'music-changed': null
+  backup: BackupStatus
+  'vault-locked': null
+  remote: RemoteAction
+  'mail-new': { accountId: number; folder: string }
+  /** 0..1 */
+  'cutout-progress': number
   'video-changed': null
   'podcasts-changed': null
   'books-changed': null

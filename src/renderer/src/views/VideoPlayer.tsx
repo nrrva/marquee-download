@@ -194,7 +194,7 @@ export function VideoPlayer({ titleId, videoId }: { titleId: number; videoId: nu
   const visible = controls || !playing || menu !== null || problem !== null
 
   return (
-    <div ref={box} onMouseMove={wake} className={`fixed inset-0 z-40 bg-black ${visible ? '' : 'cursor-none'}`}>
+    <div ref={box} onMouseMove={wake} className={`always-dark fixed inset-0 z-40 bg-black! ${visible ? '' : 'cursor-none'}`}>
       <video ref={video} className="size-full" onClick={() => (menu ? setMenu(null) : togglePlay())} onDoubleClick={toggleFull}
         onPlay={() => setPlaying(true)} onPause={() => { setPlaying(false); void save() }}
         onPlaying={() => setBusy(false)} onCanPlay={() => setBusy(false)} onWaiting={() => setBusy(true)} onError={onError}

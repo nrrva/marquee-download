@@ -149,7 +149,7 @@ function Sound() {
       </section>
       <section className="flex flex-col gap-3">
         <div className="flex justify-between"><h3 className="font-bold">Crossfade</h3><span className="text-dim tabular-nums">{crossfade ? `${crossfade} seconds` : 'Off'}</span></div>
-        <Range label="Crossfade seconds" value={crossfade} max={12} onChange={(v) => setCrossfade(Math.round(v))} />
+        <Range label="Crossfade seconds" step={1} value={crossfade} max={12} onChange={(v) => setCrossfade(Math.round(v))} />
         <p className="text-xs leading-relaxed text-faint">Each song fades into the next.</p>
       </section>
     </div>

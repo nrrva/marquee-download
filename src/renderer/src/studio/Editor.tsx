@@ -550,7 +550,7 @@ export function StudioEditor({ id, name: firstName, doc: firstDoc, onClose }: { 
           {TOOLS.map((t) => <IconButton key={t.tool} icon={t.icon} label={t.key ? `${t.label} (${t.key.toUpperCase()})` : t.label} active={tool === t.tool} onClick={() => { setTool(t.tool); setBox(null) }} className={`size-8! ${tool === t.tool ? 'bg-raised' : ''}`} />)}
         </div>
 
-        <div ref={stage} className="grid min-w-0 flex-1 overflow-auto bg-[#1b1b20] p-8" onPointerLeave={() => setCursor(null)}
+        <div ref={stage} className="grid min-w-0 flex-1 overflow-auto bg-raised p-8" onPointerLeave={() => setCursor(null)}
           onWheel={(e) => { if (e.ctrlKey || e.altKey) setZoom((z) => Math.min(16, Math.max(0.03, z * (e.deltaY < 0 ? 1.15 : 1 / 1.15)))) }}
           onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/') || /\.psd$/i.test(f.name)).forEach((f) => void addPicture(f, f.name).catch(fail)) }}>
           <div className="relative m-auto touch-none shadow-2xl" style={{ width: doc.width * zoom, height: doc.height * zoom, cursor: using === 'hand' ? 'grab' : PAINTERS.includes(tool) ? 'none' : tool === 'move' ? 'move' : 'crosshair', background: 'repeating-conic-gradient(#8c8c94 0 25%, #b4b4bb 0 50%) 0 0 / 20px 20px' }}

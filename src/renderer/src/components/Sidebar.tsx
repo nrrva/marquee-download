@@ -1,4 +1,4 @@
-import { ArrowRightLeft, BookHeadphones, BookOpen, Clapperboard, Download, FileText, GraduationCap, House, Images, ListTodo, Music2, NotebookPen, Paintbrush, Podcast, Radio, ReceiptText, Scissors, Settings, Table2, WalletCards, type LucideIcon } from 'lucide-react'
+import { ArrowRightLeft, BookHeadphones, BookOpen, Clapperboard, Download, FileStack, FileText, GraduationCap, House, Images, KeyRound, ListTodo, Mail, Music2, NotebookPen, Paintbrush, Palette, Podcast, Presentation, Radio, ReceiptText, Scissors, Settings, Table2, WalletCards, type LucideIcon } from 'lucide-react'
 import { api } from '../api'
 import { fail, useData } from '../state/data'
 import { go, useNav, type View } from '../state/nav'
@@ -22,19 +22,24 @@ const GROUPS: Link[][] = [
   [
     { label: 'Documents', icon: FileText, view: { name: 'documents' } },
     { label: 'Spreadsheets', icon: Table2, view: { name: 'sheets' } },
+    { label: 'Presentations', icon: Presentation, view: { name: 'slides' } },
+    { label: 'PDF tools', icon: FileStack, view: { name: 'pdf' } },
     { label: 'Photo editor', icon: Paintbrush, view: { name: 'studio' } },
     { label: 'Video editor', icon: Scissors, view: { name: 'tools' } },
     { label: 'Convert files', icon: ArrowRightLeft, view: { name: 'convert' } }
   ],
   [
+    { label: 'Email', icon: Mail, view: { name: 'mail' } },
     { label: 'Notes', icon: NotebookPen, view: { name: 'notes' } },
     { label: 'Tasks', icon: ListTodo, view: { name: 'tasks' } },
     { label: 'Flashcards', icon: GraduationCap, view: { name: 'study' } },
     { label: 'Budget', icon: WalletCards, view: { name: 'budget' } },
+    { label: 'Passwords', icon: KeyRound, view: { name: 'vault' } },
     { label: 'Subscriptions', icon: ReceiptText, view: { name: 'subscriptions' } }
   ],
   [
     { label: 'Downloads', icon: Download, view: { name: 'downloads' } },
+    { label: 'Themes', icon: Palette, view: { name: 'themes' } },
     { label: 'Settings', icon: Settings, view: { name: 'settings' } }
   ]
 ]
@@ -56,7 +61,7 @@ export function Sidebar() {
                 className={`flex h-8 w-full items-center gap-3 rounded-md px-3 font-semibold ${on ? 'bg-card text-text' : 'text-dim hover:text-text'}`}>
                 <Icon size={18} aria-hidden className={on ? 'text-bulb' : ''} />
                 {label}
-                {label === 'Downloads' && active > 0 && <span className="ml-auto rounded-full bg-bulb px-2 text-xs leading-5 text-black tabular-nums">{active}</span>}
+                {label === 'Downloads' && active > 0 && <span className="ml-auto rounded-full bg-bulb px-2 text-xs leading-5 text-ink tabular-nums">{active}</span>}
               </button>
             </li>
           )

@@ -60,7 +60,7 @@ export default function DocumentsView() {
           ))}
         </div>
       )}
-      {choosing && <Modal title="New document" onClose={() => setChoosing(false)} className="w-[720px]"><div className="flex flex-col gap-4 p-6"><h2 className="display text-lg">New document</h2><div className="grid grid-cols-3 gap-2">{TEMPLATES.map((t) => <button key={t.name} type="button" onClick={() => { setChoosing(false); void create(t.html) }} className="rounded-md bg-raised p-4 text-left hover:bg-[#2a2a32]"><div className="font-semibold">{t.name}</div><div className="text-dim">{t.about}</div></button>)}</div></div></Modal>}
+      {choosing && <Modal title="New document" onClose={() => setChoosing(false)} className="w-[720px]"><div className="flex flex-col gap-4 p-6"><h2 className="display text-lg">New document</h2><div className="grid grid-cols-3 gap-2">{TEMPLATES.map((t) => <button key={t.name} type="button" onClick={() => { setChoosing(false); void create(t.html) }} className="rounded-md bg-raised p-4 text-left hover:bg-hover"><div className="font-semibold">{t.name}</div><div className="text-dim">{t.about}</div></button>)}</div></div></Modal>}
       {deleting && <FormModal title="Delete this document?" action="Delete document" danger onClose={() => setDeleting(null)} onSubmit={() => { api.deleteDocument(deleting.id).then(refresh, fail); setDeleting(null) }}>
         <p className="text-dim">“{deleting.title || 'Untitled document'}” can’t be recovered. Copies you saved as Word or PDF aren’t affected.</p></FormModal>}
     </Page>

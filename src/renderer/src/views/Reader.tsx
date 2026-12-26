@@ -23,7 +23,7 @@ export function Reader({ id }: { id: number }) {
   useEffect(() => { api.getRead(id).then((b) => (b ? setBook(b) : close()), (e) => { fail(e); close() }) }, [id, close])
   if (!book) return null
   return (
-    <div className="fixed inset-0 z-30 flex flex-col bg-bg">
+    <div className="fixed inset-0 z-30 flex flex-col bg-page">
       {book.format === 'epub' ? <Epub book={book} onClose={close} /> : book.format === 'cbz' ? <Comic book={book} onClose={close} /> : <Pdf book={book} onClose={close} />}
     </div>
   )

@@ -211,15 +211,15 @@ export function Timeline() {
         <div className="ml-auto flex items-center"><IconButton icon={Minus} size={16} label="Zoom out (-)" onClick={() => setZoom(zoom / 1.4)} /><input type="range" aria-label="Timeline zoom" min={Math.log(2)} max={Math.log(600)} step={0.01} value={Math.log(zoom)} onChange={(e) => setZoom(Math.exp(Number(e.target.value)))} className="range w-28" style={{ '--fill': `${((Math.log(zoom) - Math.log(2)) / (Math.log(600) - Math.log(2))) * 100}%` } as React.CSSProperties} /><IconButton icon={Plus} size={16} label="Zoom in (+)" onClick={() => setZoom(zoom * 1.4)} /><button type="button" onClick={fit} className="h-8 rounded px-2.5 text-xs text-dim hover:text-text">Fit</button></div>
       </div>
 
-      <div ref={scroller} className="relative min-h-0 flex-1 overflow-auto bg-[#0e0e11]" onWheel={(e) => { if (e.ctrlKey) { setZoom(zoom * (e.deltaY < 0 ? 1.18 : 1 / 1.18), e.clientX - scroller.current!.getBoundingClientRect().left - HEAD) } else if (e.shiftKey) scroller.current!.scrollLeft += e.deltaY }}
+      <div ref={scroller} className="relative min-h-0 flex-1 overflow-auto bg-stage" onWheel={(e) => { if (e.ctrlKey) { setZoom(zoom * (e.deltaY < 0 ? 1.18 : 1 / 1.18), e.clientX - scroller.current!.getBoundingClientRect().left - HEAD) } else if (e.shiftKey) scroller.current!.scrollLeft += e.deltaY }}
         onDragOver={(e) => e.preventDefault()} onDrop={drop}>
         <div className="relative" style={{ width: width + HEAD, minHeight: '100%' }}>
-          <div className="sticky top-0 z-20 flex h-7 border-b border-line bg-[#0e0e11]">
-            <div className="sticky left-0 z-10 shrink-0 border-r border-line bg-[#0e0e11]" style={{ width: HEAD }} />
+          <div className="sticky top-0 z-20 flex h-7 border-b border-line bg-stage">
+            <div className="sticky left-0 z-10 shrink-0 border-r border-line bg-stage" style={{ width: HEAD }} />
             <Ruler zoom={zoom} width={width} fps={film.fps} markers={film.markers} onPointerDown={scrub} />
           </div>
           <div className="flex">
-            <div className="sticky left-0 z-10 shrink-0 border-r border-line bg-[#0e0e11] pt-2" style={{ width: HEAD }}>
+            <div className="sticky left-0 z-10 shrink-0 border-r border-line bg-stage pt-2" style={{ width: HEAD }}>
               {rows.map((t, i) => (
                 <div key={t.id} className="absolute flex w-full items-center gap-0.5 bg-card pl-2.5" style={{ top: tops[i] + 8, height: heightOf(t) }}>
                   <span className="mr-auto text-xs font-semibold text-dim">{t.kind === 'visual' ? `V${rows.filter((r) => r.kind === 'visual').length - i}` : `A${i - rows.findIndex((r) => r.kind === 'audio') + 1}`}</span>
@@ -230,7 +230,7 @@ export function Timeline() {
               ))}
             </div>
             <div ref={area} className="relative mt-2 flex-1" style={{ height: total + 60 }} onPointerDown={background}>
-              {rows.map((t, i) => <div key={t.id} onDoubleClick={() => edit((f) => closeGaps(f, t.id))} title="Double-click an empty spot to close this track's gaps" className={`absolute inset-x-0 rounded-sm ${t.locked ? 'bg-[#131317]' : 'bg-[#17171b]'}`} style={{ top: tops[i], height: heightOf(t) }} />)}
+              {rows.map((t, i) => <div key={t.id} onDoubleClick={() => edit((f) => closeGaps(f, t.id))} title="Double-click an empty spot to close this track's gaps" className={`absolute inset-x-0 rounded-sm ${t.locked ? 'bg-stage' : 'bg-stage'}`} style={{ top: tops[i], height: heightOf(t) }} />)}
               {film.clips.map((c) => { const i = rows.findIndex((t) => t.id === c.track); return i < 0 ? null : (
                 <ClipBlock key={c.id} clip={c} film={film} media={c.mediaId ? media.get(c.mediaId) : undefined} zoom={zoom} top={tops[i]} height={heightOf(rows[i])} selected={selected.includes(c.id)} dim={rows[i].hidden || rows[i].locked || (rows[i].kind === 'audio' && rows[i].muted)} on={{ dragClip, dragEdge, dragFade }} />
               ) })}
@@ -282,7 +282,7 @@ function ClipBlock({ clip, film, media, zoom, top, height, selected, dim, on }: 
       {clip.kind === 'image' && media && <div className="absolute inset-0 opacity-80" style={{ backgroundImage: `url("${media.url}")`, backgroundSize: 'auto 100%', backgroundRepeat: 'repeat-x' }} />}
       {(clip.kind === 'audio' || (clip.kind === 'video' && media?.hasAudio && !clip.muted)) && media?.peaks && <Wave peaks={media.peaks} clip={clip} width={width} height={clip.kind === 'audio' ? height : 18} />}
       {width > 34 && <div className="absolute inset-x-1.5 top-0.5 flex items-center gap-1 truncate text-[11px] font-semibold text-white [text-shadow:0_1px_2px_#000]">
-        {clip.speed !== 1 && <span className="rounded bg-black/55 px-1">{+clip.speed.toFixed(2)}×</span>}{media?.missing && <span className="rounded bg-bad px-1 text-black [text-shadow:none]">Missing</span>}{media?.preparing != null && <span className="rounded bg-black/70 px-1">Preparing {Math.round(media.preparing * 100)}%</span>}<span className="truncate">{label}</span>
+        {clip.speed !== 1 && <span className="rounded bg-black/55 px-1">{+clip.speed.toFixed(2)}×</span>}{media?.missing && <span className="rounded bg-bad px-1 text-ink [text-shadow:none]">Missing</span>}{media?.preparing != null && <span className="rounded bg-black/70 px-1">Preparing {Math.round(media.preparing * 100)}%</span>}<span className="truncate">{label}</span>
       </div>}
       {clip.kind === 'audio' || clip.kind === 'video' ? <>
         {clip.fadeIn > 0 && <svg className="pointer-events-none absolute inset-y-0 left-0" width={clip.fadeIn * zoom} height={height} preserveAspectRatio="none" viewBox="0 0 1 1"><path d="M0 0H1L0 1Z" fill="rgb(0 0 0 / .55)" /></svg>}

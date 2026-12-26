@@ -41,7 +41,7 @@ export function TitleModal({ id }: { id: number }) {
             {title.backdrop ? <img src={title.backdrop} alt="" className="size-full object-cover" /> : <div className="h-full opacity-50"><Letterboard name="" wide /></div>}
             <div className="absolute inset-0 bg-linear-to-t from-card to-transparent to-80%" />
           </div>
-          <IconButton icon={X} label="Close" onClick={close} className="absolute! top-4 right-4 rounded-full! bg-black/70 text-text" />
+          <IconButton icon={X} label="Close" onClick={close} className="absolute! top-4 right-4 rounded-full! bg-black/70 text-white" />
           <div className="relative flex w-full flex-col gap-4 p-8 pb-5">
             <h2 className="display text-4xl leading-tight">{title.name}</h2>
             <div className="flex flex-wrap items-center gap-2">

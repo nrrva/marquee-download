@@ -141,7 +141,7 @@ function Card({ book: b }: { book: FreeBook }) {
   return (
     <div className="flex flex-col"><Cover src={b.cover} title={b.title} />
       <div className="line-clamp-2 font-semibold">{b.title}</div><div className="mb-2 text-xs text-dim"><div className="truncate">{b.author}{b.year ? `, ${b.year}` : ''}</div>{b.rating && <div className="flex items-center gap-1"><Star size={11} className="text-bulb" fill="currentColor" />{b.rating} from {b.ratings.toLocaleString()}</div>}</div>
-      {b.page ? <a href={b.page} target="_blank" rel="noreferrer" className="mt-auto flex h-9 items-center justify-center gap-2 rounded-md bg-raised font-semibold hover:bg-[#2a2a32]"><ExternalLink size={15} />Get it online</a>
+      {b.page ? <a href={b.page} target="_blank" rel="noreferrer" className="mt-auto flex h-9 items-center justify-center gap-2 rounded-md bg-raised font-semibold hover:bg-hover"><ExternalLink size={15} />Get it online</a>
         : owned ? <Button tone="bulb" className="mt-auto" onClick={() => openRead(owned)}>Read</Button>
         : <Button className="mt-auto" icon={busy ? LoaderCircle : Plus} disabled={busy} onClick={() => { setBusy(true); api.addFreeBook(b.id).then(() => notify(`Added “${b.title}”`), fail).finally(() => setBusy(false)) }}>{busy ? 'Adding…' : 'Add'}</Button>}
     </div>

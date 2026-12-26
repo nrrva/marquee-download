@@ -11,18 +11,38 @@
   --color-faint: #7d7b86;
   --color-bulb: #ffbf47;
   --color-bad: #ff8a80;
+  --color-hover: #2a2a32;
+  --color-track: #3a3a43;
+  --color-bulb-hi: #ffce70;
+  --color-bad-bg: #3a2325;
+  /* Text on the accent color, and the theme's background even when panels are see-through. */
+  --color-ink: #000000;
+  --color-page: #0b0b0d;
+  --color-stage: #0e0e11;
 }
 
 @layer base {
-  * { scrollbar-width: thin; scrollbar-color: #34343d transparent; }
+  * { scrollbar-width: thin; scrollbar-color: var(--color-track) transparent; }
   html, body, #root { height: 100%; }
-  body { @apply overflow-hidden bg-bg text-text text-sm antialiased select-none; font-synthesis: none; }
+  body { @apply overflow-hidden bg-page text-text text-sm antialiased select-none; font-synthesis: none; }
   button, select { cursor: default; }
   :focus-visible { outline: 2px solid var(--color-bulb); outline-offset: 2px; }
   input, textarea, .selectable { user-select: text; }
-  dialog { margin: auto; color: inherit; }
+  dialog { margin: auto; color: inherit; --color-card: var(--solid-card, #141418); --color-bg: var(--color-page); }
   dialog::backdrop { background: rgb(0 0 0 / 0.72); }
   h1, h2, h3 { text-wrap: balance; }
+}
+
+/* With a picture behind the app, panels let some of it through. */
+.has-backdrop body { background: transparent; }
+.has-backdrop #root { --color-card: color-mix(in srgb, var(--solid-card) 74%, transparent); --color-bg: color-mix(in srgb, var(--color-page) 55%, transparent); }
+.has-backdrop .solid { --color-card: var(--solid-card); --color-bg: var(--color-page); background: var(--color-page); }
+
+/* Picture and video work needs a neutral dark surround, whatever the theme. */
+.always-dark {
+  --color-bg: #0b0b0d; --color-page: #0b0b0d; --color-card: #141418; --solid-card: #141418; --color-raised: #1d1d23; --color-hover: #2a2a32; --color-line: #26262d; --color-track: #3a3a43;
+  --color-text: #f2f0f5; --color-dim: #a5a3ad; --color-faint: #7d7b86; --color-bad: #ff8a80; --color-bad-bg: #3a2325; --color-stage: #0e0e11;
+  background: #0b0b0d; color: #f2f0f5; color-scheme: dark;
 }
 
 .drag { -webkit-app-region: drag; }
@@ -44,7 +64,7 @@
 .range { --fill: 0%; appearance: none; height: 16px; background: transparent; }
 .range::-webkit-slider-runnable-track {
   height: 4px; border-radius: 2px;
-  background: linear-gradient(to right, var(--range-color, var(--color-text)) var(--fill), #3a3a43 var(--fill));
+  background: linear-gradient(to right, var(--range-color, var(--color-text)) var(--fill), var(--color-track) var(--fill));
 }
 .range::-webkit-slider-thumb {
   appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: var(--color-text); opacity: 0;

@@ -98,7 +98,7 @@ function EpisodeRow({ episode: e, showPodcast }: { episode: Episode; showPodcast
   return (
     <article className="flex gap-4 rounded-lg p-3 [contain-intrinsic-size:auto_96px] [content-visibility:auto] hover:bg-card">
       <button type="button" aria-label={playing ? 'Pause' : `Play ${e.title}`} onClick={() => (on ? toggle() : playEpisode(e))}
-        className="flex size-11 shrink-0 items-center justify-center rounded-full bg-raised hover:bg-bulb hover:text-black">
+        className="flex size-11 shrink-0 items-center justify-center rounded-full bg-raised hover:bg-bulb hover:text-ink">
         {playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="ml-0.5" />}
       </button>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="min-w-0 flex-1 text-left">

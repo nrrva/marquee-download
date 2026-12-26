@@ -45,7 +45,7 @@ export function PlayerBar() {
           {spoken ? <IconButton icon={RotateCcw} label="Back 15 seconds" onClick={() => skip(-15)} />
             : <IconButton icon={SkipBack} label="Previous" onClick={previous} filled disabled={live} />}
           <button type="button" onClick={toggle} aria-label={s.playing ? 'Pause' : 'Play'}
-            className="mx-1 flex size-10 items-center justify-center rounded-full bg-text text-black hover:bg-bulb">
+            className="mx-1 flex size-10 items-center justify-center rounded-full bg-text text-page hover:bg-bulb">
             {s.loading && s.playing ? <LoaderCircle size={20} className="animate-spin" /> : s.playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" className="ml-0.5" />}
           </button>
           {spoken ? <IconButton icon={RotateCw} label="Forward 30 seconds" onClick={() => skip(30)} />

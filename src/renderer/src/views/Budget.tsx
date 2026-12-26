@@ -63,7 +63,7 @@ export default function BudgetView() {
         }}>
           <Tabs value={draft.out ? 'out' : 'in'} onChange={(v) => setDraft({ ...draft, out: v === 'out' })} options={[{ value: 'out', label: 'Money out' }, { value: 'in', label: 'Money in' }]} />
           <div className="flex gap-3"><label className="flex flex-1 flex-col gap-1.5 text-dim">Amount<TextInput autoFocus inputMode="decimal" className="w-full text-text" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} /></label>
-            <label className="flex flex-1 flex-col gap-1.5 text-dim">Date<TextInput type="date" className="w-full text-text scheme-dark" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} /></label></div>
+            <label className="flex flex-1 flex-col gap-1.5 text-dim">Date<TextInput type="date" className="w-full text-text" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} /></label></div>
           <label className="flex flex-col gap-1.5 text-dim">Paid to or from<TextInput className="w-full text-text" value={draft.payee} onChange={(e) => setDraft({ ...draft, payee: e.target.value })} /></label>
           <div className="flex gap-3"><label className="flex flex-1 flex-col gap-1.5 text-dim">Category<CategoryPick categories={data.categories} value={draft.categoryId} empty="Choose for me" onChange={(categoryId) => setDraft({ ...draft, categoryId })} /></label>
             <label className="flex flex-1 flex-col gap-1.5 text-dim">Account<select className={select} value={draft.accountId} onChange={(e) => setDraft({ ...draft, accountId: Number(e.target.value) })}>{data.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label></div>
@@ -174,7 +174,7 @@ function History({ months, values, month, onPick }: { months: string[]; values: 
       <div className="flex h-36 items-stretch border-b border-line" onMouseLeave={() => setOver(null)}>
         {months.map((m, i) => (
           <button key={m} type="button" aria-label={`${monthName(m)}: ${money(Math.max(0, values[i]))}`} onClick={() => onPick(m)} onMouseEnter={() => setOver(i)} onFocus={() => setOver(i)} onBlur={() => setOver(null)} className="flex flex-1 items-end justify-center">
-            <span className={`w-6 rounded-t ${m === month ? 'bg-bulb' : i === over ? 'bg-[#9c7a3c]' : 'bg-[#6e5830]'}`} style={{ height: `${(Math.max(0, values[i]) / top) * 100}%` }} />
+            <span className={`w-6 rounded-t ${m === month ? 'bg-bulb' : i === over ? 'bg-bulb/60' : 'bg-bulb/35'}`} style={{ height: `${(Math.max(0, values[i]) / top) * 100}%` }} />
           </button>
         ))}
       </div>

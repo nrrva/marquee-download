@@ -26,7 +26,7 @@ export function FreeMovies() {
   return (
     <div className="flex flex-col gap-6">
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void search(query) }}><TextInput autoFocus className="h-11! w-full max-w-xl text-base" placeholder="Search by title, actor or genre" value={query} onChange={(e) => setQuery(e.target.value)} /><Button big type="submit" tone="bulb" icon={Search} disabled={busy}>Search</Button></form>
-      <div className="flex flex-wrap gap-1.5">{GENRES.map((g) => <button key={g} type="button" aria-pressed={found?.query === g} onClick={() => void search(g)} className={`h-8 rounded-full px-4 ${found?.query === g ? 'bg-bulb font-semibold text-black' : 'bg-card text-dim hover:text-text'}`}>{g}</button>)}</div>
+      <div className="flex flex-wrap gap-1.5">{GENRES.map((g) => <button key={g} type="button" aria-pressed={found?.query === g} onClick={() => void search(g)} className={`h-8 rounded-full px-4 ${found?.query === g ? 'bg-bulb font-semibold text-ink' : 'bg-card text-dim hover:text-text'}`}>{g}</button>)}</div>
       <p className="text-dim">Only movies from YouTube’s own Movies & TV channel, never random uploads. They’re free with ads and open on YouTube.</p>
       {busy ? <p role="status" className="py-12 text-center text-dim">Looking on YouTube…</p> : problem ? <p className="py-12 text-center text-bad">{problem}</p> : found && !found.movies.length ? <p className="py-12 text-center text-dim">{found.query ? `YouTube isn’t offering a free movie for “${found.query}” right now. The list changes every month.` : 'Search for a title, or pick a genre.'}</p> : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(164px,1fr))] gap-x-5 gap-y-7">

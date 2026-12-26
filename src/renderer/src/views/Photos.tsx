@@ -92,7 +92,7 @@ function Lightbox({ photos, index, onMove, onClose }: { photos: Photo[]; index: 
     api.setPhotoLiked(photo.id, !photo.liked).catch(fail)
   }
   return (
-    <div role="dialog" aria-label={photo.name} className="fixed inset-0 z-30 flex flex-col bg-black">
+    <div role="dialog" aria-label={photo.name} className="always-dark fixed inset-0 z-30 flex flex-col bg-black!">
       <header className="drag flex h-14 shrink-0 items-center gap-1 pr-40 pl-4">
         <IconButton icon={X} label="Close" autoFocus onClick={onClose} />
         <div className="mr-auto min-w-0 truncate px-2"><span className="font-semibold">{date(photo.takenAt)}</span><span className="ml-3 text-dim">{photo.name}</span></div>

@@ -30,7 +30,7 @@ export function Mixes({ scroller }: { scroller: RefObject<HTMLElement | null> })
               <button type="button" onClick={() => setOpen(m.id)} className="w-full text-left"><Cover mix={m} />
                 <div className="truncate font-semibold">{m.name}</div><div className="line-clamp-2 text-xs text-dim">{m.about}</div></button>
               <button type="button" aria-label={`Play ${m.name}`} onClick={() => playTracks(m.tracks)}
-                className="absolute top-2 right-2 flex size-10 items-center justify-center rounded-full bg-bulb text-black opacity-0 group-hover:opacity-100 focus-visible:opacity-100"><Play size={18} fill="currentColor" className="ml-0.5" /></button>
+                className="absolute top-2 right-2 flex size-10 items-center justify-center rounded-full bg-bulb text-ink opacity-0 group-hover:opacity-100 focus-visible:opacity-100"><Play size={18} fill="currentColor" className="ml-0.5" /></button>
             </div>
           ))}
         </div>

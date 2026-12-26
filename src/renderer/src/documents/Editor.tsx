@@ -132,7 +132,7 @@ export function DocumentEditor({ id, onClose }: { id: number; onClose: () => voi
       <Toolbar editor={editor} onFind={() => setFinding(!finding)} finding={finding} onImages={addImages} />
       {finding && <FindBar editor={editor} onClose={() => { setFinding(false); editor.commands.focus() }} />}
       <div className="flex min-h-0 flex-1">
-        <div className="min-w-0 flex-1 overflow-auto bg-[#1b1b20] p-8" onWheel={(e) => { if (e.ctrlKey) setZoom((z) => Math.min(2.5, Math.max(0.4, z * (e.deltaY < 0 ? 1.1 : 1 / 1.1)))) }} onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); editor.commands.focus('end') } }}>
+        <div className="min-w-0 flex-1 overflow-auto bg-raised p-8" onWheel={(e) => { if (e.ctrlKey) setZoom((z) => Math.min(2.5, Math.max(0.4, z * (e.deltaY < 0 ? 1.1 : 1 / 1.1)))) }} onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); editor.commands.focus('end') } }}>
           <div className={`relative mx-auto bg-white shadow-xl select-text ${ready ? '' : 'invisible'}`} style={{ zoom, width: pw * 96, minHeight: ph * 96, padding: setup.margin * 96 }}>
             {setup.header && <button type="button" onClick={() => setSettingUp(true)} className="absolute top-0 left-0 truncate text-[12px] text-[#777]" style={{ left: setup.margin * 96, top: Math.max(8, setup.margin * 48 - 8) }}>{setup.header}</button>}
             <EditorContent editor={editor} />

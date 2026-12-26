@@ -73,8 +73,8 @@ export function TasksView() {
         <FormModal title={draft.id ? 'Edit task' : 'New task'} action="Save" onClose={() => setDraft(null)} onSubmit={() => api.saveTask({ id: draft.id, title: draft.title, due: draft.due, time: draft.time, repeat: draft.repeat }).then(() => setDraft(null), fail)}>
           <TextInput autoFocus aria-label="Task" placeholder="What needs doing?" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
           <div className="flex gap-3 text-dim">
-            <label className="flex flex-1 flex-col gap-1.5">Date<input type="date" value={draft.due ?? ''} onChange={(e) => setDraft({ ...draft, due: e.target.value || null })} className={`${select} scheme-dark`} /></label>
-            <label className="flex flex-1 flex-col gap-1.5">Time<input type="time" value={draft.time ?? ''} onChange={(e) => setDraft({ ...draft, time: e.target.value || null })} className={`${select} scheme-dark`} /></label>
+            <label className="flex flex-1 flex-col gap-1.5">Date<input type="date" value={draft.due ?? ''} onChange={(e) => setDraft({ ...draft, due: e.target.value || null })} className={`${select}`} /></label>
+            <label className="flex flex-1 flex-col gap-1.5">Time<input type="time" value={draft.time ?? ''} onChange={(e) => setDraft({ ...draft, time: e.target.value || null })} className={`${select}`} /></label>
           </div>
           <label className="flex flex-col gap-1.5 text-dim">Repeat<select value={draft.repeat} onChange={(e) => setDraft({ ...draft, repeat: e.target.value as Task['repeat'] })} className={select}><option value="none">Never</option><option value="day">Every day</option><option value="week">Every week</option><option value="month">Every month</option><option value="year">Every year</option></select></label>
           {draft.id && <button type="button" onClick={() => api.deleteTask(draft.id!).then(() => setDraft(null), fail)} className="self-start text-bad hover:underline">Delete task</button>}
@@ -107,7 +107,7 @@ function Calendar({ tasks, onAdd, onOpen }: { tasks: Task[]; onAdd: (day: string
           const isToday = key === dayOf(now)
           return (
             <div key={i} onDoubleClick={() => onAdd(key)} className="flex min-w-0 flex-col gap-0.5 bg-bg p-1.5 hover:bg-card">
-              <button type="button" onClick={() => onAdd(key)} aria-label={`Add a task on ${key}`} className={`flex size-6 items-center justify-center self-start rounded-full text-xs tabular-nums ${isToday ? 'bg-bulb font-bold text-black' : 'text-dim hover:bg-raised'}`}>{day}</button>
+              <button type="button" onClick={() => onAdd(key)} aria-label={`Add a task on ${key}`} className={`flex size-6 items-center justify-center self-start rounded-full text-xs tabular-nums ${isToday ? 'bg-bulb font-bold text-ink' : 'text-dim hover:bg-raised'}`}>{day}</button>
               {list.slice(0, 4).map((t) => <button key={t.id} type="button" onClick={() => onOpen(t)} className="truncate rounded bg-raised px-1.5 py-0.5 text-left text-xs hover:text-bulb">{t.time && <span className="mr-1 text-dim">{clockText(t.time)}</span>}{t.title}</button>)}
               {list.length > 4 && <span className="px-1.5 text-xs text-faint">{list.length - 4} more</span>}
             </div>

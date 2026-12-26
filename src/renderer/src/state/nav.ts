@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 
+export type SettingsTab = 'general' | 'storage' | 'backup' | 'phone' | 'smart'
 export type View =
   | { name: 'home' }
   | { name: 'music'; tab: 'songs' | 'mixes' | 'playlists' | 'liked' | 'find' }
@@ -23,8 +24,13 @@ export type View =
   | { name: 'tasks' }
   | { name: 'study' }
   | { name: 'budget' }
+  | { name: 'themes' }
   | { name: 'downloads' }
-  | { name: 'settings' }
+  | { name: 'vault' }
+  | { name: 'mail' }
+  | { name: 'pdf' }
+  | { name: 'slides' }
+  | { name: 'settings'; tab?: SettingsTab }
 
 export type Panel = 'lyrics' | 'queue' | 'sound'
 
