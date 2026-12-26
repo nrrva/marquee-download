@@ -89,7 +89,7 @@ jobs:
         if: github.ref == 'refs/heads/release'
         shell: pwsh
         run: |
-          npx electron-builder --win --x64 --publish never -c.extraMetadata.version=0.0.1 -c.directories.output=dist-old
+          npx electron-builder --win --x64 --publish never "-c.extraMetadata.version=0.0.1" "-c.directories.output=dist-old"
           if ($LASTEXITCODE -ne 0) { throw "The older copy didn't build" }
 
       - name: Publish
