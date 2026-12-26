@@ -6,6 +6,7 @@ import sherpa from 'sherpa-onnx-node'
 
 export type Job =
   | { id: number; kind: 'speak'; folder: string; engine: 'piper' | 'kokoro'; text: string; voice: number; speed: number }
+  | { id: number; kind: 'check'; vad: string }
   | { id: number; kind: 'listen'; folder: string; engine: 'ctc' | 'transducer'; vad: string; file: string }
 export type Reply = { id: number; progress?: number; error?: string; words?: { text: string; start: number; end: number }[]; samples?: Float32Array; rate?: number }
 
@@ -96,6 +97,11 @@ process.parentPort.on('message', ({ data }: { data: Job }) => {
   const send = (reply: Reply) => process.parentPort.postMessage(reply)
   try {
     let last = 0
+    if (data.kind === 'check') {
+      // Loading a model proves that the speech engine works on this PC.
+      new sherpa.Vad({ sileroVad: { model: data.vad, threshold: 0.4, windowSize: 512 }, sampleRate: RATE, numThreads: 1, provider: 'cpu', debug: 0 }, 5).acceptWaveform(new Float32Array(512))
+      return send({ id: data.id })
+    }
     send(data.kind === 'speak' ? speak(data) : listen(data, (progress) => {
       if (Date.now() - last < 250) return
       last = Date.now()

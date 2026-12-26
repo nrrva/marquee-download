@@ -49,3 +49,5 @@ export async function developRaw(data: Uint8Array | null, look: RawLook, small: 
 }
 
 export const fillHole = async (width: number, height: number, pixels: Uint8Array, hole: Uint8Array): Promise<Uint8Array> => (await ask({ kind: 'fill', width, height, pixels, hole })).data!
+
+export const checkPhotos = () => ask({ kind: 'check' })

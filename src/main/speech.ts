@@ -80,6 +80,8 @@ export async function removeSpeechPack(name: SpeechPackName): Promise<void> {
 
 const { ask, stop } = makeWorker<Job, Reply>('speechWorker', 'Marquee speech')
 export const stopSpeech = stop
+const vad = () => join(app.isPackaged ? process.resourcesPath : app.getAppPath(), 'models', 'silero_vad.onnx')
+export const checkSpeech = () => ask({ kind: 'check', vad: vad() })
 
 export async function speak(text: string, pack: 'voice' | 'voice-plus', voice: number, speed: number): Promise<Uint8Array> {
   if (!installed(pack)) throw new Error('That voice isn’t downloaded yet.')
@@ -105,8 +107,7 @@ export async function transcribe(file: string, anyLanguage: boolean, from: numbe
   const raw = join(paths.temp, `${randomUUID()}.f32`)
   try {
     await exec(helperPath('ffmpeg'), ['-y', '-v', 'error', '-nostdin', '-ss', from.toFixed(3), ...(duration ? ['-t', duration.toFixed(3)] : []), '-i', file, '-map', '0:a:0', '-ac', '1', '-ar', '16000', '-f', 'f32le', raw])
-    const vad = join(app.isPackaged ? process.resourcesPath : app.getAppPath(), 'models', 'silero_vad.onnx')
-    const { words } = await ask({ kind: 'listen', folder: folderOf(pack), engine: anyLanguage ? 'transducer' : 'ctc', vad, file: raw }, progress)
+    const { words } = await ask({ kind: 'listen', folder: folderOf(pack), engine: anyLanguage ? 'transducer' : 'ctc', vad: vad(), file: raw }, progress)
     return words!
   } finally {
     await rm(raw, { force: true })

@@ -17,6 +17,8 @@ import { startServer, stopServer } from './server'
 import { getSettings } from './settings'
 import { startReminders } from './tasks'
 import { installOnExit, startUpdates } from './updates'
+import { checkPhotos } from './cutout'
+import { checkSpeech } from './speech'
 import { watchForLock, wipeClipboard } from './vault'
 
 const smokeTest = process.argv.includes('--smoke-test')
@@ -149,6 +151,10 @@ async function runSmokeTest(main: BrowserWindow): Promise<void> {
       `new Promise((done) => setTimeout(async () => { await window.marquee.call.getSettings(); done(document.body.innerText) }, 1500))`)
     if (!text.includes('Settings')) throw new Error(`The interface did not draw. It shows: ${text.slice(0, 200)}`)
     log('Database, streaming server and interface: OK')
+    await checkSpeech()
+    log('Speech engine: OK')
+    await checkPhotos()
+    log('Photo engines: OK')
     if (process.argv.includes('--with-helpers')) {
       await installHelpers(true)
       for (const helper of getHelpers()) log(`${helper.name}: ${helper.state} ${helper.version ?? helper.error ?? ''}`)

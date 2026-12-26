@@ -1,10 +1,10 @@
 {
   "name": "marquee",
   "productName": "Marquee",
-  "version": "2.9.1",
+  "version": "3.0.0",
   "private": true,
   "description": "All-in-one media and work app for Windows",
-  "author": "Noah",
+  "author": "Marquee",
   "license": "MIT",
   "main": "out/main/index.js",
   "engines": {

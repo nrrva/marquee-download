@@ -9,6 +9,7 @@ import { inpaint } from './inpaint'
 export type PhotoJob =
   | { id: number; kind: 'raw'; data: Uint8Array | null; look: RawLook; small: boolean }
   | { id: number; kind: 'subject'; model: string; size: number; mean: number[]; std: number[]; pixels: Uint8Array }
+  | { id: number; kind: 'check' }
   | { id: number; kind: 'fill'; width: number; height: number; pixels: Uint8Array; hole: Uint8Array }
 export interface PhotoReply { id: number; error?: string; progress?: number; width?: number; height?: number; data?: Uint8Array; camera?: string }
 
@@ -30,12 +31,28 @@ async function raw(job: Extract<PhotoJob, { kind: 'raw' }>): Promise<PhotoReply>
   return { id: job.id, width: picture.width, height: picture.height, data: picture.data, camera: [about.camera_make, about.camera_model].filter(Boolean).join(' ') }
 }
 
+async function engine() {
+  const ort = await load('ort.node.min.mjs')
+  ort.env.wasm.wasmPaths = `${pathToFileURL(folder).href}/`
+  ort.env.wasm.numThreads = Math.min(6, Math.max(1, (await import('node:os')).availableParallelism() - 1))
+  return ort
+}
+
+/** Starts both engines, with a model that only hands back its input. The packaged app is tested this way. */
+async function check(id: number): Promise<PhotoReply> {
+  const { default: start } = await load('libraw.mjs')
+  new (await start({ wasmBinary: readFileSync(join(folder, 'libraw.wasm')), print: () => {}, printErr: () => {} })).LibRaw()
+  const ort = await engine()
+  const made = await ort.InferenceSession.create(new Uint8Array(Buffer.from('CAg6NwoQCgF4EgF5IghJZGVudGl0eRIBZ1oPCgF4EgoKCAgBEgQKAggBYg8KAXkSCgoICAESBAoCCAFCAhAN', 'base64')))
+  const { y } = await made.run({ x: new ort.Tensor('float32', new Float32Array([7]), [1]) })
+  if (y.data[0] !== 7) throw new Error('The picture engine gave a wrong answer.')
+  return { id }
+}
+
 let session: { model: string; run: (input: Float32Array, size: number) => Promise<Float32Array> } | null = null
 async function subject(job: Extract<PhotoJob, { kind: 'subject' }>): Promise<PhotoReply> {
   if (session?.model !== job.model) {
-    const ort = await load('ort.node.min.mjs')
-    ort.env.wasm.wasmPaths = `${pathToFileURL(folder).href}/`
-    ort.env.wasm.numThreads = Math.min(6, Math.max(1, (await import('node:os')).availableParallelism() - 1))
+    const ort = await engine()
     const made = await ort.InferenceSession.create(new Uint8Array(readFileSync(job.model)))
     session = { model: job.model, run: async (input, size) => (await made.run({ [made.inputNames[0]]: new ort.Tensor('float32', input, [1, 3, size, size]) }))[made.outputNames[0]].data }
   }
@@ -56,7 +73,7 @@ async function subject(job: Extract<PhotoJob, { kind: 'subject' }>): Promise<Pho
 process.parentPort.on('message', ({ data: job }: { data: PhotoJob }) => {
   void (async () => {
     try {
-      process.parentPort.postMessage(job.kind === 'raw' ? await raw(job) : job.kind === 'subject' ? await subject(job) : { id: job.id, data: inpaint(job.width, job.height, job.pixels, job.hole) })
+      process.parentPort.postMessage(job.kind === 'raw' ? await raw(job) : job.kind === 'subject' ? await subject(job) : job.kind === 'check' ? await check(job.id) : { id: job.id, data: inpaint(job.width, job.height, job.pixels, job.hole) })
     } catch (error) {
       process.parentPort.postMessage({ id: job.id, error: error instanceof Error ? error.message : 'That photo couldn’t be read.' })
     }
