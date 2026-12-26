@@ -1,11 +1,11 @@
 name: Build Windows app
 
-# Every push builds the installer and starts the app on Windows. Pushing a tag such as
-# v3.0.1 also publishes it, and installed copies of Marquee then update themselves.
+# Every push builds the installer and starts the app on Windows. Pushing to the release
+# branch, with a new version in package.json, also publishes it. Installed copies of
+# Marquee then update themselves.
 on:
   push:
-    branches: [main]
-    tags: ['v*']
+    branches: [main, release]
   workflow_dispatch:
 
 permissions:
@@ -30,12 +30,17 @@ jobs:
       - name: Install packages
         run: npm ci
 
-      - name: Check that the tag matches the version
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Check that this version is new
+        if: github.ref == 'refs/heads/release'
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $v = (Get-Content package.json | ConvertFrom-Json).version
-          if ("v$v" -ne "${{ github.ref_name }}") { throw "Tag ${{ github.ref_name }} but package.json says $v" }
+          gh release view "v$v" *> $null
+          if ($LASTEXITCODE -eq 0) { throw "Version $v is already published. Raise the version in package.json." }
+          "VERSION=$v" >> $env:GITHUB_ENV
+          exit 0
 
       - name: Typecheck and unit tests
         run: |
@@ -81,32 +86,32 @@ jobs:
 
       # An older copy, used below to prove that updating works before anyone relies on it.
       - name: Build an older copy
-        if: startsWith(github.ref, 'refs/tags/')
+        if: github.ref == 'refs/heads/release'
         shell: pwsh
         run: |
           npx electron-builder --win --x64 --publish never -c.extraMetadata.version=0.0.1 -c.directories.output=dist-old
           if ($LASTEXITCODE -ne 0) { throw "The older copy didn't build" }
 
       - name: Publish
-        if: startsWith(github.ref, 'refs/tags/')
+        if: github.ref == 'refs/heads/release'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ github.ref_name }}" dist/Marquee-Setup.exe dist/Marquee-Setup.exe.blockmap dist/latest.yml --title "Marquee ${{ github.ref_name }}" --notes "Marquee updates itself to this version."
+          gh release create "v$env:VERSION" dist/Marquee-Setup.exe dist/Marquee-Setup.exe.blockmap dist/latest.yml --target $env:GITHUB_SHA --title "Marquee $env:VERSION" --notes "Marquee updates itself to this version."
           if ($LASTEXITCODE -ne 0) { throw "Publishing failed" }
 
       # Installs the older copy and lets it find, download and install the version just
       # published. If it can't, the release is withdrawn.
       - name: Check that an installed copy updates itself
-        if: startsWith(github.ref, 'refs/tags/')
+        if: github.ref == 'refs/heads/release'
         shell: pwsh
         timeout-minutes: 8
         env:
           MARQUEE_UPDATE_KEY: ${{ github.token }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          $want = (Get-Content package.json | ConvertFrom-Json).version
+          $want = $env:VERSION
           $exe = "$env:LOCALAPPDATA\Programs\marquee\Marquee.exe"
           Start-Process "dist-old\Marquee-Setup.exe" -ArgumentList "/S" -Wait
           if (-not (Test-Path $exe)) { throw "The older copy didn't install" }
@@ -121,5 +126,5 @@ jobs:
               exit 0
             }
           }
-          gh release delete "${{ github.ref_name }}" --yes
+          gh release delete "v$env:VERSION" --yes --cleanup-tag
           throw "The installed copy never updated"
