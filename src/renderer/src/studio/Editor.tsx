@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import {
   ArrowDown, ArrowLeft, ArrowRightLeft, ArrowUp, Bandage, Blend, Brush as BrushIcon, Circle, CircleDashed, Contrast, Copy, CornerDownRight, Crop, Download, Droplet, Eraser, Eye, EyeOff, FlipHorizontal2, FlipVertical2, Grid3x3, Hand, ImagePlus, Lasso,
-  Layers2, Lock, LockOpen, Minus, Moon, Move, PaintBucket, Pipette, Plus, Redo2, RotateCw, Scaling, Sparkles, Square, SquareDashed, Stamp, Sun, SwatchBook, Trash2, Triangle, Type, Undo2, WandSparkles, type LucideIcon
+  Layers2, Lock, LockOpen, Minus, Moon, Move, PaintBucket, PenTool, Pipette, Plus, Redo2, RotateCw, Scaling, Sparkles, Square, SquareDashed, Stamp, Sun, SwatchBook, Trash2, Triangle, Type, Undo2, UserRound, WandSparkles, type LucideIcon
 } from 'lucide-react'
 import { Button, IconButton, Tabs } from '../components/ui'
 import { Group, Pick, Slide } from '../film/controls'
@@ -13,16 +13,18 @@ import {
 } from './engine'
 import { AdjustPanel, EffectsPanel, ExportDialog, FilterDialog, ResizeDialog, TextPanel } from './Panels'
 import { openPsd } from './psd'
+import { corner, fillFromAround, isRaw, pathData, RAW_TYPES, type Anchor } from './smart'
+import { RawDialog, SubjectDialog, type SubjectUse } from './SmartDialogs'
 import { gradient, heal, reshape } from './tools'
 
-type Tool = 'move' | 'select' | 'oval' | 'lasso' | 'wand' | 'crop' | 'brush' | 'eraser' | 'clone' | 'heal' | 'soften' | 'crisp' | 'dodge' | 'burn' | 'fill' | 'gradient' | 'text' | 'rect' | 'ellipse' | 'line' | 'pick' | 'hand'
+type Tool = 'move' | 'select' | 'oval' | 'lasso' | 'wand' | 'crop' | 'brush' | 'eraser' | 'clone' | 'heal' | 'soften' | 'crisp' | 'dodge' | 'burn' | 'fill' | 'gradient' | 'text' | 'rect' | 'ellipse' | 'line' | 'pick' | 'hand' | 'pen'
 interface State { doc: Doc; activeId: string; label: string }
 
 const TOOLS: { tool: Tool; icon: LucideIcon; label: string; key?: string }[] = [
   { tool: 'move', icon: Move, label: 'Move', key: 'v' }, { tool: 'hand', icon: Hand, label: 'Pan', key: 'h' }, { tool: 'select', icon: SquareDashed, label: 'Select box', key: 'm' }, { tool: 'oval', icon: CircleDashed, label: 'Select oval' }, { tool: 'lasso', icon: Lasso, label: 'Lasso', key: 'l' }, { tool: 'wand', icon: WandSparkles, label: 'Magic wand', key: 'w' },
   { tool: 'crop', icon: Crop, label: 'Crop', key: 'c' }, { tool: 'pick', icon: Pipette, label: 'Pick a color', key: 'i' }, { tool: 'brush', icon: BrushIcon, label: 'Brush', key: 'b' }, { tool: 'eraser', icon: Eraser, label: 'Eraser', key: 'e' }, { tool: 'heal', icon: Bandage, label: 'Spot healing', key: 'j' }, { tool: 'clone', icon: Stamp, label: 'Clone stamp', key: 's' },
   { tool: 'soften', icon: Droplet, label: 'Blur brush' }, { tool: 'crisp', icon: Triangle, label: 'Sharpen brush' }, { tool: 'dodge', icon: Sun, label: 'Lighten brush', key: 'o' }, { tool: 'burn', icon: Moon, label: 'Darken brush' }, { tool: 'fill', icon: PaintBucket, label: 'Fill', key: 'g' }, { tool: 'gradient', icon: SwatchBook, label: 'Gradient', key: 'd' },
-  { tool: 'text', icon: Type, label: 'Text', key: 't' }, { tool: 'rect', icon: Square, label: 'Rectangle', key: 'u' }, { tool: 'ellipse', icon: Circle, label: 'Ellipse' }, { tool: 'line', icon: Minus, label: 'Line' }
+  { tool: 'text', icon: Type, label: 'Text', key: 't' }, { tool: 'rect', icon: Square, label: 'Rectangle', key: 'u' }, { tool: 'ellipse', icon: Circle, label: 'Ellipse' }, { tool: 'line', icon: Minus, label: 'Line' }, { tool: 'pen', icon: PenTool, label: 'Pen', key: 'p' }
 ]
 const PAINTERS: Tool[] = ['brush', 'eraser', 'clone', 'heal', 'soften', 'crisp', 'dodge', 'burn']
 const SHAPES: Tool[] = ['rect', 'ellipse', 'line']
@@ -48,7 +50,11 @@ export function StudioEditor({ id, name: firstName, doc: firstDoc, onClose }: { 
   const [trail, setTrail] = useState<Point[]>([])
   const [cursor, setCursor] = useState<Point | null>(null)
   const [saved, setSaved] = useState(true)
-  const [dialog, setDialog] = useState<'export' | 'resize' | 'filter' | null>(null)
+  const [dialog, setDialog] = useState<'export' | 'resize' | 'filter' | 'subject' | null>(null)
+  const [path, setPath] = useState<{ anchors: Anchor[]; closed: boolean }>({ anchors: [], closed: false })
+  const grab = useRef<{ i: number; what: 'point' | 'in' | 'out' | 'new'; from: Point } | null>(null)
+  const [raw, setRaw] = useState<{ file: File; done: (c: HTMLCanvasElement) => void } | null>(null)
+  const [busy, setBusy] = useState('')
   const [color2, setColor2] = useState('#101013')
   const [panel, setPanel] = useState<'layers' | 'adjust' | 'effects' | 'history'>('layers')
   const [onMask, setOnMask] = useState(false)
@@ -200,10 +206,49 @@ export function StudioEditor({ id, name: firstName, doc: firstDoc, onClose }: { 
     setSelection(canvas)
   }
 
+  // ---- the pen: click for corners, drag for curves
+
+  const penDown = (p: Point) => {
+    const near = (q: Point) => Math.hypot(q.x - p.x, q.y - p.y) < 9 / zoom
+    const { anchors, closed } = path
+    for (const [i, a] of anchors.entries()) for (const what of ['in', 'out'] as const) if ((a[what].x !== a.x || a[what].y !== a.y) && near(a[what])) { grab.current = { i, what, from: p }; return }
+    if (!closed && anchors.length > 1 && near(anchors[0])) return setPath({ anchors, closed: true })
+    const hit = anchors.findIndex(near)
+    if (hit >= 0) { grab.current = { i: hit, what: 'point', from: p }; return }
+    const start = closed ? [] : anchors
+    grab.current = { i: start.length, what: 'new', from: p }
+    setPath({ anchors: [...start, corner(p)], closed: false })
+  }
+  const penMove = (p: Point, alt: boolean) => {
+    const { i, what, from } = grab.current!
+    setPath((now) => ({ ...now, anchors: now.anchors.map((a, n) => {
+      if (n !== i) return a
+      const mirror = { x: a.x * 2 - p.x, y: a.y * 2 - p.y }
+      if (what === 'new') return { ...a, out: p, in: mirror }
+      if (what === 'out') return { ...a, out: p, in: alt || (a.in.x === a.x && a.in.y === a.y) ? a.in : mirror }
+      if (what === 'in') return { ...a, in: p, out: alt || (a.out.x === a.x && a.out.y === a.y) ? a.out : mirror }
+      const [dx, dy] = [p.x - from.x, p.y - from.y]
+      const shift = (q: Point) => ({ x: q.x + dx, y: q.y + dy })
+      return { ...shift(a), in: shift(a.in), out: shift(a.out) }
+    }) }))
+    if (what === 'point') grab.current = { i, what, from: p }
+  }
+  const usePath = (how: 'select' | 'fill' | 'line') => {
+    const shape = new Path2D(pathData(path.anchors, path.closed || how !== 'line'))
+    const canvas = makeCanvas(doc.width, doc.height)
+    const ctx = pen(canvas)
+    if (how !== 'select') ctx.fillStyle = ctx.strokeStyle = color
+    if (how === 'line') { ctx.lineWidth = Math.max(1, brush.size / 4); ctx.lineCap = ctx.lineJoin = 'round'; ctx.stroke(shape) } else ctx.fill(shape)
+    if (how === 'select') setSelection(canvas)
+    else addLayer(newLayer(how === 'line' ? 'Pen line' : 'Pen shape', canvas))
+    setPath({ anchors: [], closed: false })
+  }
+
   const down = (e: ReactPointerEvent) => {
     if (e.button !== 0) return
     const p = at(e)
     e.currentTarget.setPointerCapture(e.pointerId)
+    if (using === 'pen') return penDown(p)
     if (using === 'hand') { pan.current = { x: e.clientX, y: e.clientY, left: stage.current!.scrollLeft, top: stage.current!.scrollTop }; return }
     if (active.locked && !['pick', 'wand', 'select', 'oval', 'lasso', 'crop'].includes(tool)) return notify(`“${active.name}” is locked`)
     if (tool === 'move' && e.altKey) return pickLayer(p)
@@ -249,6 +294,7 @@ export function StudioEditor({ id, name: firstName, doc: firstDoc, onClose }: { 
     if (pan.current) { stage.current!.scrollLeft = pan.current.left + pan.current.x - e.clientX; stage.current!.scrollTop = pan.current.top + pan.current.y - e.clientY; return }
     const p = at(e)
     setCursor(p)
+    if (grab.current) return penMove(p, e.altKey)
     if (stroke.current) {
       const s = stroke.current
       const ctx = pen(s.paint)
@@ -271,6 +317,7 @@ export function StudioEditor({ id, name: firstName, doc: firstDoc, onClose }: { 
 
   const up = (e: ReactPointerEvent) => {
     if (pan.current) { pan.current = null; return }
+    if (grab.current) { grab.current = null; return }
     if (stroke.current) {
       const s = stroke.current
       stroke.current = null
@@ -419,6 +466,32 @@ export function StudioEditor({ id, name: firstName, doc: firstDoc, onClose }: { 
     addLayer(newLayer('Cutout', clipTo(flatten(doc, { ...active, adjust: NO_ADJUST, tone: NO_TONE, effects: NO_EFFECTS }).canvas, selection), { adjust: active.adjust, tone: active.tone }), 'Copy to new layer')
     setSelection(null)
   }
+  const useSubject = (subject: HTMLCanvasElement, how: SubjectUse) => {
+    setDialog(null)
+    const white = copyCanvas(subject)
+    const ctx = pen(white)
+    ctx.globalCompositeOperation = 'source-in'
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, white.width, white.height)
+    if (how === 'hide') return patch({ mask: white, maskOn: true, text: undefined }, true, 'Remove background')
+    if (how === 'layer') return addLayer({ ...active, id: crypto.randomUUID(), name: 'Subject', text: undefined, mask: null, canvas: clipTo(copyCanvas(active.canvas), subject) }, 'Copy subject')
+    const placed = makeCanvas(doc.width, doc.height)
+    pen(placed).setTransform(matrixOf(active))
+    pen(placed).drawImage(white, 0, 0)
+    setSelection(placed)
+  }
+  /** Removes whatever is selected and carries on the scene behind it. */
+  const fillSelection = async () => {
+    if (!selection || active.adjustment) return
+    const base = paintable(doc, active)
+    setBusy('Filling…')
+    try {
+      const canvas = await fillFromAround(base.canvas, selection)
+      if (now.current.doc.layers.find((l) => l.id === active.id) !== active) return notify('The picture changed while it was filling. Try again.')
+      commit({ doc: withLayer(active.id, () => ({ ...base, canvas })) }, 'Remove and fill')
+      setSelection(null)
+    } finally { setBusy('') }
+  }
   const removeLayer = () => {
     if (doc.layers.length === 1) return notify('A picture needs at least one layer')
     const i = doc.layers.indexOf(active)
@@ -444,8 +517,11 @@ export function StudioEditor({ id, name: firstName, doc: firstDoc, onClose }: { 
   const flattenAll = () => { const layer = newLayer('Background', render(doc)); commit({ doc: { ...doc, layers: [layer] }, activeId: layer.id }, 'Flatten picture') }
   const stampVisible = () => addLayer(newLayer('Merged copy', render(doc)), 'Merged copy')
   const addPicture = async (file: File | Blob, label = 'Picture') => {
+    if (isRaw((file as File).name ?? '')) return setRaw({ file: file as File, done: (canvas) => placePicture(canvas, label) })
     if (/\.psd$/i.test((file as File).name ?? '')) { const { layers } = openPsd(await file.arrayBuffer()); const all = [...now.current.doc.layers, ...layers]; return commit({ doc: { ...now.current.doc, layers: all }, activeId: layers.at(-1)!.id }, 'Add PSD layers') }
-    const canvas = await imageToCanvas(file)
+    placePicture(await imageToCanvas(file), label)
+  }
+  const placePicture = (canvas: HTMLCanvasElement, label: string) => {
     const { width, height } = now.current.doc
     addLayer(newLayer(label, canvas, { x: (width - canvas.width) / 2, y: (height - canvas.height) / 2, scale: Math.min(1, width / canvas.width, height / canvas.height) }))
     setTool('move')
@@ -476,7 +552,9 @@ export function StudioEditor({ id, name: firstName, doc: firstDoc, onClose }: { 
       if (key === ' ') return run(() => setHeld('hand'))
       if (key === 'x') return run(() => { setColor(color2); setColor2(color) })
       if (/^[0-9]$/.test(key) && PAINTERS.includes(tool)) return run(() => setBrush({ ...brush, opacity: key === '0' ? 1 : Number(key) / 10 }))
-      if (key === 'escape') run(() => { setBox(null); setTrail([]); setSelection(null) })
+      if (key === 'escape') run(() => { setBox(null); setTrail([]); setSelection(null); setPath({ anchors: [], closed: false }) })
+      else if (key === 'enter' && tool === 'pen' && path.anchors.length > 1) run(() => usePath('select'))
+      else if ((key === 'delete' || key === 'backspace') && tool === 'pen' && path.anchors.length) run(() => setPath({ anchors: path.anchors.slice(0, -1), closed: false }))
       else if (key === 'enter' && tool === 'crop' && box) run(applyCrop)
       else if (key === 'delete' || key === 'backspace') run(selection ? cutSelection : removeLayer)
       else if (key === '[') run(() => setBrush((b) => ({ ...b, size: Math.max(1, Math.round(b.size * 0.8)) })))
@@ -518,6 +596,7 @@ export function StudioEditor({ id, name: firstName, doc: firstDoc, onClose }: { 
         <IconButton icon={Undo2} label="Undo (Ctrl+Z)" disabled={!past.length} onClick={undo} /><IconButton icon={Redo2} label="Redo (Ctrl+Y)" disabled={!future.length} onClick={redo} />
         <div className="ml-auto flex items-center gap-1">
           <Button icon={Sparkles} onClick={() => (active.adjustment ? notify('Choose a layer with a picture on it first') : setDialog('filter'))}>Filters</Button>
+          <Button icon={UserRound} onClick={() => (active.adjustment ? notify('Choose a layer with a picture on it first') : setDialog('subject'))}>Remove background</Button>
           <IconButton icon={Grid3x3} label="Grid (Ctrl+')" active={grid} onClick={() => setGrid(!grid)} />
           <IconButton icon={RotateCw} label="Rotate picture" onClick={() => { commit({ doc: rotateDoc(fitMasks(doc)) }, 'Rotate picture'); setSelection(null) }} />
           <IconButton icon={Scaling} label="Resize picture" onClick={() => setDialog('resize')} />
@@ -534,13 +613,15 @@ export function StudioEditor({ id, name: firstName, doc: firstDoc, onClose }: { 
         {(tool === 'rect' || tool === 'ellipse') && <Check label="Filled" on={filled} set={setFilled} />}
         {tool === 'gradient' && <><Check label="Round" on={radial} set={setRadial} /><span>Drag from the first color to the second</span></>}
         {tool === 'crop' && <><span className="flex gap-1">{RATIOS.map(([l, v]) => <button key={l} type="button" aria-pressed={ratio === v} onClick={() => { setRatio(v); setBox(null) }} className={`h-7 rounded px-2 ${ratio === v ? 'bg-raised text-text' : 'hover:text-text'}`}>{l}</button>)}</span>{box ? <><Button tone="bulb" onClick={applyCrop}>Crop to {Math.round(box.w)} × {Math.round(box.h)}</Button><Button onClick={() => setBox(null)}>Cancel</Button></> : <span>Drag over the part to keep</span>}</>}
+        {tool === 'pen' && (path.anchors.length > 1 ? <><Button tone="bulb" onClick={() => usePath('select')}>Make selection</Button><Button onClick={() => usePath('fill')}>Fill shape</Button><Button onClick={() => usePath('line')}>Draw line</Button><Bar label="Line" value={brush.size} min={1} max={600} onChange={(size) => setBrush({ ...brush, size })} /><Button tone="ghost" onClick={() => setPath({ anchors: [], closed: false })}>Clear</Button></> : <span>Click for corners, drag for curves. Click the first point to close the shape.</span>)}
+        {busy && <span role="status">{busy}</span>}
         {tool === 'clone' && <span>{cloneFrom ? 'Paint to copy. Alt-click to choose a new spot.' : 'Alt-click the spot to copy from'}</span>}
         {tool === 'heal' && <span>Paint over a blemish or something small to remove it</span>}
         {tool === 'move' && !selection && <span>Drag to move “{active.name}”. Alt-click picks the layer under the pointer.</span>}
         {tool === 'text' && <span>Click where the text should go</span>}
         {masking && (tool === 'brush' || tool === 'eraser') && <span className="font-semibold text-bulb">Painting the mask: light colors show, dark colors hide</span>}
         {selection && <span className="ml-auto flex flex-wrap items-center gap-1.5">
-          <Button onClick={cutSelection}>Erase selection</Button><Button onClick={copyToLayer}>Copy to new layer</Button><Button onClick={addMask} disabled={!!active.mask}>Mask layer</Button><Button onClick={() => setSelection(invert(selection))}>Invert</Button>
+          <Button onClick={cutSelection}>Erase selection</Button><Button disabled={!!busy} onClick={() => void fillSelection().catch(fail)}>Remove and fill</Button><Button onClick={copyToLayer}>Copy to new layer</Button><Button onClick={addMask} disabled={!!active.mask}>Mask layer</Button><Button onClick={() => setSelection(invert(selection))}>Invert</Button>
           <span className="flex items-center gap-1 rounded bg-card px-1.5"><input aria-label="Edge size in pixels" value={reach} onChange={(e) => setReach(Math.max(1, Math.min(200, Number(e.target.value) || 1)))} className="w-9 bg-transparent text-right text-text outline-none" />px{(['feather', 'grow', 'shrink'] as const).map((h) => <button key={h} type="button" onClick={() => setSelection(reshape(selection, h, reach))} className="h-8 px-1.5 capitalize hover:text-text">{h}</button>)}</span><Button onClick={() => setSelection(null)}>Deselect</Button>
         </span>}
       </div>
@@ -552,7 +633,7 @@ export function StudioEditor({ id, name: firstName, doc: firstDoc, onClose }: { 
 
         <div ref={stage} className="grid min-w-0 flex-1 overflow-auto bg-raised p-8" onPointerLeave={() => setCursor(null)}
           onWheel={(e) => { if (e.ctrlKey || e.altKey) setZoom((z) => Math.min(16, Math.max(0.03, z * (e.deltaY < 0 ? 1.15 : 1 / 1.15)))) }}
-          onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/') || /\.psd$/i.test(f.name)).forEach((f) => void addPicture(f, f.name).catch(fail)) }}>
+          onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/') || /\.psd$/i.test(f.name) || isRaw(f.name)).forEach((f) => void addPicture(f, f.name).catch(fail)) }}>
           <div className="relative m-auto touch-none shadow-2xl" style={{ width: doc.width * zoom, height: doc.height * zoom, cursor: using === 'hand' ? 'grab' : PAINTERS.includes(tool) ? 'none' : tool === 'move' ? 'move' : 'crosshair', background: 'repeating-conic-gradient(#8c8c94 0 25%, #b4b4bb 0 50%) 0 0 / 20px 20px' }}
             onPointerDown={down} onPointerMove={moved} onPointerUp={up} onPointerCancel={up}>
             <canvas ref={view} className="block size-full" style={{ imageRendering: zoom > 2 ? 'pixelated' : 'auto' }} />
@@ -560,6 +641,15 @@ export function StudioEditor({ id, name: firstName, doc: firstDoc, onClose }: { 
             {grid && <div aria-hidden className="pointer-events-none absolute inset-0" style={{ backgroundImage: 'linear-gradient(to right, rgb(255 255 255 / .35) 1px, transparent 1px), linear-gradient(to bottom, rgb(255 255 255 / .35) 1px, transparent 1px)', backgroundSize: '33.333% 33.333%', mixBlendMode: 'difference' }} />}
             <svg aria-hidden viewBox={`0 0 ${doc.width} ${doc.height}`} className="pointer-events-none absolute inset-0 size-full overflow-visible" fill="none" stroke="#ffbf47" strokeWidth={thin}>
               {tool === 'move' && !active.adjustment && <><polygon points={frame} strokeDasharray={`${5 / zoom}`} />{!active.locked && corners.map((c, i) => <circle key={i} cx={c.x} cy={c.y} r={6 / zoom} fill="#ffbf47" stroke="#000" className="pointer-events-auto cursor-nwse-resize" onPointerDown={(e) => gripping(e, 'scale')} />)}{!active.locked && <><line x1={handle.x} y1={handle.y} x2={handle.fromX} y2={handle.fromY} /><circle cx={handle.x} cy={handle.y} r={6 / zoom} fill="#f2f0f5" stroke="#000" className="pointer-events-auto cursor-grab" onPointerDown={(e) => gripping(e, 'turn')} /></>}</>}
+              {path.anchors.length > 0 && <g>
+                <path d={pathData(path.anchors, path.closed)} strokeWidth={thin * 1.4} />
+                {!path.closed && !grab.current && cursor && tool === 'pen' && (() => { const a = path.anchors.at(-1)!; return <path strokeWidth={thin * 0.7} strokeDasharray={`${4 / zoom}`} d={`M${a.x} ${a.y}C${a.out.x} ${a.out.y} ${cursor.x} ${cursor.y} ${cursor.x} ${cursor.y}`} /> })()}
+                {path.anchors.map((a, i) => <g key={i}>
+                  <path strokeWidth={thin * 0.7} d={`M${a.in.x} ${a.in.y}L${a.x} ${a.y}L${a.out.x} ${a.out.y}`} />
+                  {(['in', 'out'] as const).map((k) => (a[k].x !== a.x || a[k].y !== a.y) && <circle key={k} cx={a[k].x} cy={a[k].y} r={4 / zoom} fill="#ffbf47" stroke="#000" strokeWidth={thin * 0.6} />)}
+                  <rect x={a.x - 4.5 / zoom} y={a.y - 4.5 / zoom} width={9 / zoom} height={9 / zoom} fill={i ? '#fff' : '#ffbf47'} stroke="#000" strokeWidth={thin * 0.6} />
+                </g>)}
+              </g>}
               {trail.length > 1 && <polyline points={trail.map((p) => `${p.x},${p.y}`).join(' ')} />}
               {box && tool === 'crop' && <><path fill="rgb(0 0 0 / 0.55)" stroke="none" fillRule="evenodd" d={`M0 0H${doc.width}V${doc.height}H0ZM${box.x} ${box.y}h${box.w}v${box.h}h${-box.w}Z`} /><path strokeWidth={thin / 2} d={`M${box.x + box.w / 3} ${box.y}v${box.h}M${box.x + (box.w * 2) / 3} ${box.y}v${box.h}M${box.x} ${box.y + box.h / 3}h${box.w}M${box.x} ${box.y + (box.h * 2) / 3}h${box.w}`} /></>}
               {box && (tool === 'line' || tool === 'gradient' ? <line x1={box.x} y1={box.y} x2={box.x + box.w} y2={box.y + box.h} />
@@ -609,8 +699,10 @@ export function StudioEditor({ id, name: firstName, doc: firstDoc, onClose }: { 
           </div>
         </aside>
       </div>
-      <input ref={picker} type="file" hidden accept="image/*,.psd" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void addPicture(f, f.name.replace(/\.\w+$/, '')).catch(fail) }} />
+      <input ref={picker} type="file" hidden accept={`image/*,.psd,${RAW_TYPES.map((t) => `.${t}`).join(',')}`} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void addPicture(f, f.name.replace(/\.\w+$/, '')).catch(fail) }} />
       {dialog === 'export' && <ExportDialog doc={doc} name={name} onClose={() => setDialog(null)} />}
+      {dialog === 'subject' && <SubjectDialog picture={active.canvas} onClose={() => setDialog(null)} onDone={useSubject} />}
+      {raw && <RawDialog file={raw.file} onClose={() => setRaw(null)} onDone={(c) => { raw.done(c); setRaw(null) }} />}
       {dialog === 'filter' && <FilterDialog source={paintable(doc, active).canvas} selection={selection} onClose={() => setDialog(null)} onDone={(canvas, label) => { setDialog(null); commit({ doc: withLayer(active.id, () => ({ ...paintable(doc, active), canvas })) }, label) }} />}
       {dialog === 'resize' && <ResizeDialog doc={doc} onClose={() => setDialog(null)} onDone={(w, h, canvasOnly) => { setDialog(null); setSelection(null); commit({ doc: canvasOnly ? cropDocMasked(doc, (doc.width - w) / 2, (doc.height - h) / 2, w, h) : resizeDoc(doc, w, h) }, 'Resize') }} />}
     </div>

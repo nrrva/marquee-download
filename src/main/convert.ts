@@ -15,7 +15,7 @@ import { probe } from './stream'
 const KINDS: Record<ConvertKind, string[]> = {
   video: ['mp4', 'mkv', 'mov', 'avi', 'webm', 'm4v', 'wmv', 'flv', 'mpg', 'mpeg', 'ts', 'm2ts', 'mts', '3gp', 'ogv', 'vob'],
   audio: ['mp3', 'm4a', 'wav', 'flac', 'ogg', 'opus', 'aac', 'wma', 'aiff', 'aif', 'm4b', 'ac3'],
-  picture: ['jpg', 'jpeg', 'jfif', 'png', 'webp', 'gif', 'bmp', 'tif', 'tiff', 'avif', 'heic', 'heif', 'svg', 'ico', 'psd', 'jxl', 'tga'],
+  picture: ['jpg', 'jpeg', 'jfif', 'png', 'webp', 'gif', 'bmp', 'tif', 'tiff', 'avif', 'heic', 'heif', 'svg', 'ico', 'psd', 'jxl', 'tga', 'arw', 'cr2', 'cr3', 'crw', 'dng', 'nef', 'nrw', 'orf', 'raf', 'rw2', 'pef', 'srw', 'rwl'],
   document: ['docx', 'txt', 'md', 'html', 'htm'],
   pdf: ['pdf'], sheet: ['xlsx', 'csv', 'tsv'], book: ['epub'], subtitle: ['srt', 'vtt', 'ass']
 }

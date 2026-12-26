@@ -357,7 +357,10 @@ const handlers: Handlers = {
   saveShow: shows.saveShow,
   deleteShow: shows.deleteShow,
 
-  prepareCutout: cutout.prepareCutout,
+  hasSubjectFinder: cutout.hasSubjectFinder,
+  findSubject: cutout.findSubject,
+  developRaw: cutout.developRaw,
+  fillHole: cutout.fillHole,
 
   transcribeConvert: speech.transcribeConvert,
 

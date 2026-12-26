@@ -12,6 +12,8 @@ extraResources:
   - from: models
     to: models
 asar: true
+asarUnpack:
+  - out/main/wasm/**
 npmRebuild: false
 compression: normal
 electronLanguages: [en-US]

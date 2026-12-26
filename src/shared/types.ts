@@ -527,6 +527,10 @@ export interface MailDraft {
   attachments: PickedFile[]
 }
 
+/** How a RAW photo is turned into a picture. */
+export interface RawLook { bright: number; whiteBalance: 'camera' | 'auto' | 'daylight'; highlights: boolean; denoise: number }
+/** Red, green and blue for every pixel. */
+export interface RawPhoto { width: number; height: number; data: Uint8Array; camera: string }
 export interface PickedFile { name: string; data: Uint8Array }
 
 export interface ShowInfo { id: number; title: string; updatedAt: number; first: string | null }
@@ -850,7 +854,10 @@ export interface Api {
   deleteShow(id: number): void
 
   /** Downloads a picture model the first time, then returns its address. */
-  prepareCutout(quality: 'fast' | 'best'): string
+  hasSubjectFinder(quality: 'fast' | 'best'): boolean
+  findSubject(quality: 'fast' | 'best', pixels: Uint8Array): Uint8Array
+  developRaw(data: Uint8Array | null, look: RawLook, small: boolean): RawPhoto
+  fillHole(width: number, height: number, pixels: Uint8Array, hole: Uint8Array): Uint8Array
   /** Words spoken in a file on the Convert page. */
   transcribeConvert(id: string, anyLanguage: boolean): Word[]
 

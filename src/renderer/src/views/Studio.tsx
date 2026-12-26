@@ -8,6 +8,8 @@ import { fail } from '../state/data'
 import { imageToCanvas, loadDoc, makeCanvas, newLayer, pen, type Doc } from '../studio/engine'
 import { openPsd } from '../studio/psd'
 import { StudioEditor } from '../studio/Editor'
+import { isRaw, RAW_TYPES } from '../studio/smart'
+import { RawDialog } from '../studio/SmartDialogs'
 import { incoming } from '../studio/incoming'
 
 interface Open { id: number; name: string; doc: Doc }
@@ -15,6 +17,7 @@ interface Open { id: number; name: string; doc: Doc }
 export default function StudioView() {
   const [designs, setDesigns] = useState<DesignInfo[] | null>(null)
   const [open, setOpen] = useState<Open | null>(null)
+  const [raw, setRaw] = useState<File | null>(null)
   const [creating, setCreating] = useState(false)
   const [size, setSize] = useState({ width: '1920', height: '1080', fill: 'white' })
   const [deleting, setDeleting] = useState<DesignInfo | null>(null)
@@ -24,7 +27,10 @@ export default function StudioView() {
   const openImage = async (source: Blob | string, fileName: string) => {
     const name = fileName.replace(/\.\w+$/, '')
     if (source instanceof Blob && /\.psd$/i.test(fileName)) return setOpen({ id: await api.createDesign(name), name, doc: openPsd(await source.arrayBuffer()) })
-    const canvas = await imageToCanvas(source)
+    if (source instanceof File && isRaw(fileName)) return setRaw(source)
+    await startWith(await imageToCanvas(source), name)
+  }
+  const startWith = async (canvas: HTMLCanvasElement, name: string) => {
     setOpen({ id: await api.createDesign(name), name, doc: { width: canvas.width, height: canvas.height, layers: [newLayer('Photo', canvas)] } })
   }
   useEffect(() => {
@@ -48,10 +54,10 @@ export default function StudioView() {
   const presets: [string, number, number][] = [['Wallpaper', 1920, 1080], ['Square post', 1080, 1080], ['Phone', 1080, 1920], ['Letter page', 2550, 3300], ['Thumbnail', 1280, 720]]
   return (
     <Page title="Photo editor" actions={<>
-      <Button icon={ImagePlus} onClick={() => picker.current?.click()}>Open a picture or PSD</Button>
+      <Button icon={ImagePlus} onClick={() => picker.current?.click()}>Open a picture, RAW or PSD</Button>
       <Button tone="bulb" icon={Plus} onClick={() => setCreating(true)}>New project</Button>
     </>}>
-      <input ref={picker} type="file" hidden accept="image/*,.psd" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) openImage(f, f.name).catch(fail) }} />
+      <input ref={picker} type="file" hidden accept={`image/*,.psd,${RAW_TYPES.map((t) => `.${t}`).join(',')}`} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) openImage(f, f.name).catch(fail) }} />
       {!designs.length ? <Empty icon={Paintbrush} title="Edit a picture">Open a photo or start with a blank canvas. Projects keep their layers, and your original photo is never changed.</Empty> : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-5">
           {designs.map((d) => (
@@ -65,6 +71,7 @@ export default function StudioView() {
           ))}
         </div>
       )}
+      {raw && <RawDialog file={raw} onClose={() => setRaw(null)} onDone={(canvas) => { const name = raw.name.replace(/\.\w+$/, ''); setRaw(null); startWith(canvas, name).catch(fail) }} />}
       {creating && (
         <FormModal title="New project" action="Create" onClose={() => setCreating(false)} onSubmit={() => create().catch(fail)}>
           <div className="flex flex-wrap gap-2">{presets.map(([name, w, h]) => <Button key={name} onClick={() => setSize({ ...size, width: String(w), height: String(h) })}>{name}</Button>)}</div>

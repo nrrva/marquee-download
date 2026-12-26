@@ -48,6 +48,8 @@ export async function openPicture(f: ConvertFile): Promise<HTMLCanvasElement> {
     // Photoshop saves a finished copy of the picture. Layers are only drawn if it's missing.
     return readPsd(data, { skipLayerImageData: true, skipThumbnail: true }).canvas ?? render(openPsd(data))
   }
+  const { isRaw, RAW_LOOK, rawToCanvas } = await import('../studio/smart')
+  if (isRaw(`x.${f.extension}`)) return rawToCanvas(await api.developRaw(await api.readConvertFile(f.id), RAW_LOOK, false))
   if (!['heic', 'heif', 'tif', 'tiff', 'jxl', 'tga'].includes(f.extension)) {
     const type = { svg: 'image/svg+xml', jpg: 'image/jpeg', jpeg: 'image/jpeg', jfif: 'image/jpeg', ico: 'image/x-icon' }[f.extension] ?? `image/${f.extension}`
     try { return await decode(new Blob([await api.readConvertFile(f.id) as Uint8Array<ArrayBuffer>], { type })) } catch { /* Let the other reader try. */ }

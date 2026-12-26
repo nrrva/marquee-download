@@ -4,7 +4,7 @@ import { mkdir, rename, rm } from 'node:fs/promises'
 import { join, normalize } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { createWriteStream } from 'node:fs'
-import { app, utilityProcess, type UtilityProcess } from 'electron'
+import { app } from 'electron'
 import tar from 'tar-stream'
 import bunzip from 'unbzip2-stream'
 import type { SpeechPack, SpeechPackName, Word } from '@shared/types'
@@ -15,6 +15,7 @@ import { downloadFile, helperPath, requireHelper } from './helpers'
 import { paths } from './paths'
 import { exec } from './proc'
 import type { Job, Reply } from './speechWorker'
+import { makeWorker } from './worker'
 
 // Speech runs on this PC. Each pack is downloaded once, the first time it's wanted.
 
@@ -70,50 +71,15 @@ async function unpack(archive: string, folder: string): Promise<void> {
 }
 
 export async function removeSpeechPack(name: SpeechPackName): Promise<void> {
-  worker?.kill()
+  stop()
   await rm(folderOf(name), { recursive: true, force: true })
   announce()
 }
 
 // ---------------------------------------------------------------- the worker
 
-let worker: UtilityProcess | null = null
-let resting: NodeJS.Timeout | undefined
-let nextId = 1
-const waiting = new Map<number, { resolve: (reply: Reply) => void; reject: (error: Error) => void; progress?: (value: number) => void }>()
-type Draft = Job extends infer J ? J extends Job ? Omit<J, 'id'> : never : never
-
-function ask(job: Draft, progress?: (value: number) => void): Promise<Reply> {
-  if (!worker) {
-    const mine = (worker = utilityProcess.fork(join(__dirname, 'speechWorker.js'), [], { serviceName: 'Marquee speech' }))
-    mine.on('message', (reply: Reply) => {
-      const job = waiting.get(reply.id)
-      if (!job) return
-      if (reply.progress !== undefined) return job.progress?.(reply.progress)
-      waiting.delete(reply.id)
-      reply.error ? job.reject(new Error(reply.error)) : job.resolve(reply)
-      rest()
-    })
-    mine.on('exit', () => {
-      if (worker === mine) worker = null
-      for (const job of waiting.values()) job.reject(new Error('Canceled'))
-      waiting.clear()
-    })
-  }
-  clearTimeout(resting)
-  const id = nextId++
-  return new Promise((resolve, reject) => {
-    waiting.set(id, { resolve, reject, progress })
-    worker!.postMessage({ ...job, id })
-  })
-}
-
-/** The models take several hundred megabytes of memory, so they're let go when idle. */
-function rest(): void {
-  clearTimeout(resting)
-  if (!waiting.size) resting = setTimeout(() => worker?.kill(), 120_000)
-}
-export const stopSpeech = (): void => { worker?.kill() }
+const { ask, stop } = makeWorker<Job, Reply>('speechWorker', 'Marquee speech')
+export const stopSpeech = stop
 
 export async function speak(text: string, pack: 'voice' | 'voice-plus', voice: number, speed: number): Promise<Uint8Array> {
   if (!installed(pack)) throw new Error('That voice isn’t downloaded yet.')
