@@ -91,15 +91,21 @@ export async function toXlsx(book: Book, value: (sheet: number, key: string) => 
       page.addConditionalFormatting({ ref: areaName(rule), rules: [made as never] })
     })
   })
-  return new Blob([await out.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+  const { addCharts } = await import('./excelCharts')
+  return new Blob([addCharts(new Uint8Array(await out.xlsx.writeBuffer()), book, value) as Uint8Array<ArrayBuffer>], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
 }
 
 export async function fromXlsx(data: ArrayBuffer): Promise<Book> {
   const { default: Excel } = await import('exceljs')
   const file = new Excel.Workbook()
-  await file.xlsx.load(data)
+  const { chartsIn, withoutDrawings } = await import('./excelCharts')
+  await file.xlsx.load(withoutDrawings(new Uint8Array(data)).buffer as ArrayBuffer)
+  let charts: ReturnType<typeof chartsIn> | null = null
+  try { charts = chartsIn(new Uint8Array(data)) } catch { /* The numbers still open without their charts. */ }
   const sheets = file.worksheets.map((page): Sheet => {
     const sheet: Sheet = { ...emptySheet(page.name), heights: {} }
+    const drawn = charts?.get(page.name)
+    if (drawn) sheet.charts = drawn
     page.columns?.forEach((c, i) => { if (c.width) sheet.widths[i] = Math.round(c.width * 7) })
     const view = page.views?.[0] as { state?: string; xSplit?: number; ySplit?: number } | undefined
     if (view?.state === 'frozen') sheet.freeze = { rows: view.ySplit ?? 0, cols: view.xSplit ?? 0 }

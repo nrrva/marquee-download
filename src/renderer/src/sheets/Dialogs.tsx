@@ -4,6 +4,7 @@ import { Color, Pick, Row } from '../film/controls'
 import { Button, FormModal, IconButton, Modal, TextInput } from '../components/ui'
 import { cellKey } from './formula'
 import type { Area, Rule, RuleKind } from './book'
+import { HOWS, type Pivot, type PivotDates, type PivotField, type PivotHow } from './pivot'
 
 export const areaText = (a: Area) => (a.r1 === a.r2 && a.c1 === a.c2 ? cellKey(a.r1, a.c1) : `${cellKey(a.r1, a.c1)}:${cellKey(a.r2, a.c2)}`)
 const RULES: readonly (readonly [RuleKind, string])[] = [['greater', 'is more than'], ['less', 'is less than'], ['between', 'is between'], ['equal', 'is'], ['text', 'contains'], ['repeat', 'appears more than once'], ['top', 'is in the highest'], ['scale', 'shade by size'], ['bar', 'show a bar']]
@@ -70,4 +71,42 @@ export function FindDialog({ onClose, onFind, onReplace }: { onClose: () => void
 export function FunctionsDialog({ names, onClose, onPick }: { names: string[]; onClose: () => void; onPick: (n: string) => void }) {
   const [query, setQuery] = useState('')
   return <Modal title="Functions" onClose={onClose} className="w-[560px]"><div className="flex flex-col gap-4 p-6"><h2 className="display text-lg">Functions</h2><TextInput autoFocus placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} /><div className="grid max-h-80 grid-cols-4 gap-1 overflow-y-auto">{names.filter((n) => n.includes(query.toUpperCase())).map((n) => <button key={n} type="button" onClick={() => onPick(n)} className="truncate rounded px-2 py-1.5 text-left hover:bg-raised">{n}</button>)}</div></div></Modal>
+}
+
+const select = 'h-9 min-w-0 flex-1 rounded bg-raised px-2 outline-none focus-visible:outline-2 focus-visible:outline-bulb'
+const DATES: readonly (readonly [PivotDates, string])[] = [['day', 'Each day'], ['month', 'By month'], ['quarter', 'By quarter'], ['year', 'By year']]
+export function PivotDialog({ area, from, fields, now, onClose, onDone }: { area: Area; from: string; fields: { col: number; name: string; numbers: boolean; dates: boolean }[]; now: Pivot | null; onClose: () => void; onDone: (p: Pivot) => void }) {
+  const field = (col: number): PivotField => (fields.find((f) => f.col === col)?.dates ? { col, dates: 'month' } : { col })
+  const firstWords = fields.find((f) => !f.numbers) ?? fields[0]
+  const firstNumbers = fields.findLast((f) => f.numbers && !f.dates && f.col !== firstWords?.col)
+  const [rows, setRows] = useState<PivotField[]>(now?.rows ?? (firstWords ? [field(firstWords.col)] : []))
+  const [across, setAcross] = useState<PivotField | null>(now?.across ?? null)
+  const [values, setValues] = useState<Pivot['values']>(now?.values ?? [firstNumbers ? { col: firstNumbers.col, how: 'sum' } : { col: firstWords?.col ?? area.c1, how: 'count' }])
+  const names = fields.map((f) => [String(f.col), f.name] as const)
+  const pick = (label: string, value: PivotField | null, set: (f: PivotField | null) => void, none?: string) => (
+    <div className="flex items-center gap-2">
+      <select aria-label={label} className={select} value={value ? value.col : ''} onChange={(e) => set(e.target.value === '' ? null : field(Number(e.target.value)))}>{none && <option value="">{none}</option>}{names.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select>
+      {value?.dates && <select aria-label={`${label}, dates`} className={select} value={value.dates} onChange={(e) => set({ ...value, dates: e.target.value as PivotDates })}>{DATES.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select>}
+    </div>
+  )
+  return (
+    <FormModal title="Pivot table" action={now ? 'Save changes' : 'Make pivot table'} onClose={onClose} onSubmit={() => onDone({ ...area, from, rows, across, values, size: now?.size })}>
+      <p className="text-dim">Sums up {from} {areaText(area)} on a sheet of its own, and stays up to date when the numbers change.</p>
+      <div className="flex flex-col gap-2"><span className="font-semibold">A row for each</span>
+        {rows.map((r, i) => <div key={i} className="flex items-center gap-1">{pick(`Row ${i + 1}`, r, (f) => f && setRows(rows.map((x, j) => (j === i ? f : x))))}{rows.length > 1 && <IconButton icon={Trash2} size={15} label="Remove this row grouping" onClick={() => setRows(rows.filter((_, j) => j !== i))} />}</div>)}
+        {rows.length < 3 && rows.length < fields.length && <button type="button" className="self-start text-dim underline hover:text-text" onClick={() => setRows([...rows, field((fields.find((f) => !rows.some((r) => r.col === f.col)) ?? fields[0]).col)])}>Then by another column</button>}
+      </div>
+      <div className="flex flex-col gap-2"><span className="font-semibold">A column for each</span>{pick('Across', across, setAcross, 'Nothing')}</div>
+      <div className="flex flex-col gap-2"><span className="font-semibold">Showing</span>
+        {values.map((v, i) => (
+          <div key={i} className="flex items-center gap-2">
+            <select aria-label={`Value ${i + 1}, how`} className={select} value={v.how} onChange={(e) => setValues(values.map((x, j) => (j === i ? { ...x, how: e.target.value as PivotHow } : x)))}>{HOWS.map(([h, n]) => <option key={h} value={h}>{n}</option>)}</select>of
+            <select aria-label={`Value ${i + 1}`} className={select} value={v.col} onChange={(e) => setValues(values.map((x, j) => (j === i ? { ...x, col: Number(e.target.value) } : x)))}>{names.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select>
+            {values.length > 1 && <IconButton icon={Trash2} size={15} label="Remove this value" onClick={() => setValues(values.filter((_, j) => j !== i))} />}
+          </div>
+        ))}
+        {values.length < 4 && <button type="button" className="self-start text-dim underline hover:text-text" onClick={() => setValues([...values, { ...values[0], how: values.some((v) => v.how === 'count') ? 'average' : 'count' }])}>Show another number</button>}
+      </div>
+    </FormModal>
+  )
 }

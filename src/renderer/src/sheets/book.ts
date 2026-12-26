@@ -1,3 +1,4 @@
+import type { Pivot } from './pivot'
 import { cellKey, moveRefs, parseKey, renameRefs, serial, toDate, toNumber, fromSerial, type Format, type Value } from './formula'
 
 export interface Cell { v: string; f?: Format; note?: string }
@@ -7,6 +8,8 @@ export interface Rule extends Area { id: string; kind: RuleKind; a: string; b: s
 export type ChartKind = 'bar' | 'stack' | 'line' | 'area' | 'pie' | 'scatter'
 export interface ChartSpec extends Area { id: string; kind: ChartKind; title: string; x: number; y: number; w: number; h: number }
 export interface Sheet {
+  /** This sheet is a summary of another one. */
+  pivot?: Pivot
   name: string
   cells: Record<string, Cell>
   widths: Record<number, number>
@@ -48,8 +51,15 @@ export function shiftBook(book: Book, axis: 'row' | 'col', at: number, count: nu
   const gone = (n: number) => count < 0 && n >= at && n < at - count
   const area = <T extends Area>(a: T): T[] => (gone(a[lo]) && gone(a[hi]) ? [] : [{ ...a, [lo]: gone(a[lo]) ? at : to(a[lo]), [hi]: gone(a[hi]) ? at - 1 : to(a[hi]) }])
   const sizes = (list: Record<number, number> = {}) => Object.fromEntries(Object.entries(list).filter(([n]) => !gone(Number(n))).map(([n, v]) => [to(Number(n)), v]))
+  const pivots = (sheet: Sheet): Sheet => {
+    if (sheet.pivot?.from !== target) return sheet
+    const [kept] = area(sheet.pivot)
+    const col = <T extends { col: number }>(f: T): T[] => (axis === 'row' ? [f] : gone(f.col) ? [] : [{ ...f, col: to(f.col) }])
+    const next = kept && { ...kept, rows: kept.rows.flatMap(col), across: kept.across && (col(kept.across)[0] ?? null), values: kept.values.flatMap(col) }
+    return { ...sheet, pivot: next?.values.length ? next : undefined }
+  }
   const sheets = book.sheets.map((sheet, i) => {
-    const next = mapCells(sheet, (v) => moveRefs(v, sheet.name, target, axis, at, count))
+    const next = pivots(mapCells(sheet, (v) => moveRefs(v, sheet.name, target, axis, at, count)))
     if (i !== book.active) return next
     const cells: Sheet['cells'] = {}
     for (const [key, cell] of Object.entries(next.cells)) {
@@ -71,7 +81,7 @@ export function renameSheet(book: Book, i: number, wanted: string): Book {
   const name = wanted.replace(/[[\]:*?/\\]/g, '').replace(/^'+|'+$/g, '').trim().slice(0, 31)
   const old = book.sheets[i].name
   if (!name || name === old || book.sheets.some((s, j) => j !== i && s.name.toLowerCase() === name.toLowerCase())) return book
-  return { ...book, sheets: book.sheets.map((s, j) => ({ ...mapCells(s, (v) => renameRefs(v, old, name)), ...(j === i ? { name } : {}) })) }
+  return { ...book, sheets: book.sheets.map((s, j) => ({ ...mapCells(s, (v) => renameRefs(v, old, name)), ...(s.pivot?.from === old ? { pivot: { ...s.pivot, from: name } } : {}), ...(j === i ? { name } : {}) })) }
 }
 export const removeSheet = (book: Book, i: number): Book => {
   const { name } = book.sheets[i]

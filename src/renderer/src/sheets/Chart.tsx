@@ -6,11 +6,11 @@ import { fail } from '../state/data'
 import { cellKey, type SheetError, type Value } from './formula'
 import type { ChartKind, ChartSpec } from './book'
 
-const COLORS = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#8c8c94']
+export const COLORS = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#8c8c94']
 const [CARD, INK, SOFT, HAIR] = ['#141418', '#f2f0f5', '#a5a3ad', '#2e2e36']
 export const KINDS: readonly (readonly [ChartKind, string])[] = [['bar', 'Columns'], ['stack', 'Stacked columns'], ['line', 'Line'], ['area', 'Area'], ['pie', 'Pie'], ['scatter', 'Scatter']]
 
-interface Data { labels: string[]; series: { name: string; values: (number | null)[]; text: string[] }[]; xs: number[] | null }
+interface Data { labels: string[]; series: { name: string; values: (number | null)[]; text: string[] }[]; xs: number[] | null; /** Where it all came from on the sheet. */ body: number[]; names: number | null; used: number[]; head: number | null }
 
 export function readChart(spec: ChartSpec, value: (key: string) => Value | SheetError, show: (key: string) => string, rows: number, cols: number): Data {
   const [r2, c2] = [Math.min(spec.r2, rows - 1), Math.min(spec.c2, cols - 1)]
@@ -22,6 +22,7 @@ export function readChart(spec: ChartSpec, value: (key: string) => Value | Sheet
   const names = columns.length > 1 && (spec.kind === 'scatter' || body.some((r) => !isNumber(r, spec.c1)) || /^\d{1,2}\/|^(19|20)\d\d$/.test(show(cellKey(body[0] ?? 0, spec.c1)))) ? spec.c1 : null
   const used = columns.filter((c) => c !== names && body.some((r) => isNumber(r, c))).slice(0, 8)
   return {
+    body, names, used, head: heads ? all[0] : null,
     labels: body.map((r, i) => (names === null ? String(i + 1) : show(cellKey(r, names)))),
     xs: names !== null && body.every((r) => isNumber(r, names)) ? body.map((r) => value(cellKey(r, names)) as number) : null,
     series: used.map((c, i) => ({ name: (heads && show(cellKey(all[0], c))) || `Series ${i + 1}`, values: body.map((r) => (isNumber(r, c) ? (value(cellKey(r, c)) as number) : null)), text: body.map((r) => show(cellKey(r, c))) }))

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
   AlignCenter, AlignLeft, AlignRight, ArrowDownAZ, ArrowLeft, ArrowUpAZ, Bold, ChartColumn, ChevronDown, Columns3, Copy, DollarSign, FileDown, Funnel, Grid2x2, Italic, ListChevronsUpDown, MessageSquare, PaintBucket, Palette, Pencil, Percent, Plus, Printer,
-  Redo2, RemoveFormatting, Rows3, Search, Sigma, Snowflake, SquareFunction, Strikethrough, TableCellsMerge, Trash2, Type, Underline, Undo2, WrapText
+  Redo2, RemoveFormatting, Rows3, Search, Sigma, Snowflake, SquareFunction, Strikethrough, TableCellsMerge, TableProperties, Trash2, Type, Underline, Undo2, WrapText
 } from 'lucide-react'
 import { api } from '../api'
 import { Button, IconButton, Menu, type MenuItem } from '../components/ui'
@@ -11,8 +11,9 @@ import { useBeforeClosing } from '../state/closing'
 import { fail, notify } from '../state/data'
 import { emptySheet, freeName, inside, painter, removeSheet, renameSheet, series, shiftBook, toBook, touching, type Area, type Book, type Cell, type ChartSpec, type Sheet } from './book'
 import { ChartCard, readChart } from './Chart'
-import { areaText, FilterDialog, FindDialog, FunctionsDialog, ListDialog, NoteDialog, RuleDialog } from './Dialogs'
+import { areaText, FilterDialog, FindDialog, FunctionsDialog, ListDialog, NoteDialog, PivotDialog, RuleDialog } from './Dialogs'
 import { cellKey, colName, display, FUNCTION_NAMES, parseKey, shiftFormula, SheetError, type Format } from './formula'
+import { pivotFields, refreshPivots, type Pivot } from './pivot'
 import { bookCalculator, extent, toCsv, toHtml, toXlsx } from './files'
 
 const ROW = 26
@@ -31,7 +32,7 @@ export function SheetEditor({ id, onClose }: { id: number; onClose: () => void }
   const [end, setEnd] = useState<Spot>({ row: 0, col: 0 })
   const [editing, setEditing] = useState<string | null>(null)
   const [saved, setSaved] = useState(true)
-  const [dialog, setDialog] = useState<'rules' | 'list' | 'note' | 'functions' | null>(null)
+  const [dialog, setDialog] = useState<'rules' | 'list' | 'note' | 'functions' | 'pivot' | null>(null)
   const [filtering, setFiltering] = useState<number | null>(null)
   const [finding, setFinding] = useState(false)
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null)
@@ -66,8 +67,9 @@ export function SheetEditor({ id, onClose }: { id: number; onClose: () => void }
   const size = useMemo(() => extent(sheet.cells), [sheet])
   const [rowCount, colCount] = [Math.max(200, size.rows + 100), Math.max(26, size.cols + 10)]
 
-  const commit = (next: Book) => {
-    if (next === book) return
+  const commit = (changed: Book) => {
+    if (changed === book) return
+    const next = refreshPivots(changed)
     setPast((p) => [...p.slice(-99), book])
     setFuture([])
     setBook(next)
@@ -247,10 +249,25 @@ export function SheetEditor({ id, onClose }: { id: number; onClose: () => void }
     { label: `Freeze up to ${key}`, icon: Snowflake, run: () => patchSheet({ freeze: { rows: Math.min(20, active.row), cols: Math.min(8, active.col) } }) }, ...(frozenRows || frozenCols ? [{ label: 'Unfreeze', icon: Snowflake, run: () => patchSheet({ freeze: undefined }) }] : [])
   ])
   const addChart = () => {
-    const from = work.r1 === work.r2 && work.c1 === work.c2 ? { r1: 0, r2: size.rows - 1, c1: 0, c2: size.cols - 1 } : work
+    const from = work.r1 === work.r2 && work.c1 === work.c2 ? { r1: 0, r2: size.rows - 1, c1: 0, c2: size.cols - 1 } : { ...work }
     if (from.r2 < 0) return notify('Type some numbers first')
+    if (sheet.pivot?.size && from.r2 === sheet.pivot.size.rows - 1 && from.r2 > 1) { from.r2--; if (sheet.pivot.across && from.c2 === sheet.pivot.size.cols - 1) from.c2 -= sheet.pivot.values.length } // Totals would dwarf the rest.
     const at = scroller.current!
     patchSheet({ charts: [...(sheet.charts ?? []), { ...from, id: crypto.randomUUID(), kind: 'bar', title: '', x: at.scrollLeft + Math.max(80, at.clientWidth - 560), y: at.scrollTop + 60, w: 500, h: 330 }] })
+  }
+  /** The block a new pivot table sums up, or the one this sheet already does. */
+  const pivotFrom = (): { source: Sheet; area: Area } | null => {
+    const own = sheet.pivot
+    if (own) { const source = book.sheets.find((s) => s.name === own.from); return source ? { source, area: { r1: own.r1, r2: own.r2, c1: own.c1, c2: own.c2 } } : null }
+    return { source: sheet, area: work.r1 === work.r2 ? { r1: 0, r2: size.rows - 1, c1: 0, c2: size.cols - 1 } : work }
+  }
+  const openPivot = () => { const p = pivotFrom(); if (!p) return notify('The sheet this was made from is gone'); if (p.area.r2 - p.area.r1 < 1) return notify('Type some data with headings in the first row'); setDialog('pivot') }
+  const makePivot = (pivot: Pivot) => {
+    setDialog(null)
+    if (sheet.pivot) return patchSheet({ pivot })
+    const name = freeName(book, 'Pivot ')
+    commit({ sheets: [...book.sheets, { ...emptySheet(name), pivot, widths: { 0: 160, 1: 130, 2: 130, 3: 130 } }], active: book.sheets.length })
+    setActive({ row: 0, col: 0 }); setEnd({ row: 0, col: 0 }); scroller.current?.scrollTo(0, 0)
   }
   const setChart = (id: string, c: Partial<ChartSpec>, done: boolean) => (done ? patchSheet : nudge)({ charts: sheet.charts!.map((x) => (x.id === id ? { ...x, ...c } : x)) })
   const drop = (to: Spot) => { // Dragging the corner carries on a pattern, or repeats the cells.
@@ -453,7 +470,7 @@ export function SheetEditor({ id, onClose }: { id: number; onClose: () => void }
         <IconButton icon={RemoveFormatting} size={17} className={tool} label="Clear formatting" onClick={() => change(Object.fromEntries(keys().map((k) => [k, sheet.cells[k] ? { ...sheet.cells[k], f: undefined } : null])))} /><Gap />
         <IconButton icon={AlignLeft} size={17} className={tool} label="Align left" active={f.align === 'left'} onClick={() => format({ align: 'left' })} /><IconButton icon={AlignCenter} size={17} className={tool} label="Align center" active={f.align === 'center'} onClick={() => format({ align: 'center' })} /><IconButton icon={AlignRight} size={17} className={tool} label="Align right" active={f.align === 'right'} onClick={() => format({ align: 'right' })} /><IconButton icon={WrapText} size={17} className={tool} label="Wrap text" active={!!f.wrap} onClick={() => format({ wrap: !f.wrap })} /><IconButton icon={TableCellsMerge} size={17} className={tool} label="Merge or unmerge cells" active={!!merged(active.row, active.col)} onClick={merge} /><Gap />
         <IconButton icon={Sigma} size={17} className={tool} label="Add up" onClick={total} /><IconButton icon={SquareFunction} size={17} className={tool} label="All functions" onClick={() => setDialog('functions')} /><IconButton icon={ArrowDownAZ} size={17} className={tool} label="Sort low to high" onClick={() => sort(false)} /><IconButton icon={ArrowUpAZ} size={17} className={tool} label="Sort high to low" onClick={() => sort(true)} /><IconButton icon={Funnel} size={17} className={tool} label="Filter" active={!!sheet.filter} onClick={toggleFilter} /><IconButton icon={Snowflake} size={17} className={tool} label="Freeze rows or columns" active={!!(frozenRows || frozenCols)} onClick={freeze} />
-        <IconButton icon={Palette} size={17} className={tool} label="Color cells by rule" active={!!sheet.rules?.length} onClick={() => setDialog('rules')} /><IconButton icon={ListChevronsUpDown} size={17} className={tool} label="Drop-down list" active={!!choices} onClick={() => setDialog('list')} /><IconButton icon={MessageSquare} size={17} className={tool} label="Note" active={!!cell?.note} onClick={() => setDialog('note')} /><IconButton icon={ChartColumn} size={17} className={tool} label="Chart the selection" onClick={addChart} /><IconButton icon={Search} size={17} className={tool} label="Find and replace (Ctrl+F)" active={finding} onClick={() => setFinding(!finding)} />
+        <IconButton icon={Palette} size={17} className={tool} label="Color cells by rule" active={!!sheet.rules?.length} onClick={() => setDialog('rules')} /><IconButton icon={TableProperties} size={17} className={tool} label={sheet.pivot ? 'Change this pivot table' : 'Pivot table'} active={!!sheet.pivot} onClick={openPivot} /><IconButton icon={ListChevronsUpDown} size={17} className={tool} label="Drop-down list" active={!!choices} onClick={() => setDialog('list')} /><IconButton icon={MessageSquare} size={17} className={tool} label="Note" active={!!cell?.note} onClick={() => setDialog('note')} /><IconButton icon={ChartColumn} size={17} className={tool} label="Chart the selection" onClick={addChart} /><IconButton icon={Search} size={17} className={tool} label="Find and replace (Ctrl+F)" active={finding} onClick={() => setFinding(!finding)} />
       </div>
       {finding && <FindDialog onClose={() => { setFinding(false); grid.current?.focus() }} onFind={findNext} onReplace={replaceAll} />}
       <div className="relative flex h-9 shrink-0 items-center border-y border-line">
@@ -486,6 +503,7 @@ export function SheetEditor({ id, onClose }: { id: number; onClose: () => void }
       </footer>
       {menu && <Menu at={menu} items={menu.items} onClose={() => { setMenu(null); grid.current?.focus() }} />}
       {dialog === 'rules' && <RuleDialog area={work} rules={sheet.rules ?? []} onClose={() => setDialog(null)} onChange={(rules) => patchSheet({ rules })} />}
+      {dialog === 'pivot' && (() => { const p = pivotFrom(); if (!p) return null; const name = p.source.name.toUpperCase(); return <PivotDialog area={p.area} from={p.source.name} now={sheet.pivot ?? null} fields={pivotFields(p.source, p.area, (k) => lookup(`${name}!${k}`))} onClose={() => setDialog(null)} onDone={makePivot} /> })()}
       {dialog === 'list' && <ListDialog area={work} now={choices?.options ?? []} onClose={() => setDialog(null)} onDone={setList} />}
       {dialog === 'note' && <NoteDialog at={key} now={cell?.note ?? ''} onClose={() => setDialog(null)} onDone={(note) => { setDialog(null); change({ [key]: { ...cell, v: cell?.v ?? '', note: note || undefined } }) }} />}
       {dialog === 'functions' && <FunctionsDialog names={FUNCTION_NAMES} onClose={() => setDialog(null)} onPick={(n) => { setDialog(null); setTimeout(() => setEditing(`${editing?.startsWith('=') ? editing : '='}${n}(`)) }} />}
