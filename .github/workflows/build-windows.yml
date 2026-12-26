@@ -1,0 +1,125 @@
+name: Build Windows app
+
+# Every push builds the installer and starts the app on Windows. Pushing a tag such as
+# v3.0.1 also publishes it, and installed copies of Marquee then update themselves.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Check that the tag matches the version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json | ConvertFrom-Json).version
+          if ("v$v" -ne "${{ github.ref_name }}") { throw "Tag ${{ github.ref_name }} but package.json says $v" }
+
+      - name: Typecheck and unit tests
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Build the installer
+        run: npm run package:win
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+      # Starts the packaged app, opens the database, streaming server and window,
+      # then exits. A build that can't start is never published.
+      - name: Check that the packaged app starts
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          $p = Start-Process -FilePath "dist\win-unpacked\Marquee.exe" -ArgumentList "--smoke-test" -PassThru -Wait
+          if (Test-Path "$env:TEMP\marquee-smoke.log") { Get-Content "$env:TEMP\marquee-smoke.log" }
+          if ($p.ExitCode -ne 0) { throw "Smoke test failed with exit code $($p.ExitCode)" }
+
+      # Downloads yt-dlp, FFmpeg and Deno the way first launch does.
+      # A network hiccup here only shows a warning; it doesn't block the build.
+      - name: Check the first-launch helper downloads
+        shell: pwsh
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          $p = Start-Process -FilePath "dist\win-unpacked\Marquee.exe" -ArgumentList "--smoke-test","--with-helpers" -PassThru -Wait
+          if (Test-Path "$env:TEMP\marquee-smoke.log") { Get-Content "$env:TEMP\marquee-smoke.log" }
+          if ($p.ExitCode -ne 0) { throw "Helper check failed with exit code $($p.ExitCode)" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Marquee-Windows
+          path: |
+            dist/Marquee-Setup.exe
+            dist/Marquee-Setup.exe.blockmap
+            dist/latest.yml
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+      # An older copy, used below to prove that updating works before anyone relies on it.
+      - name: Build an older copy
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          npx electron-builder --win --x64 --publish never -c.extraMetadata.version=0.0.1 -c.directories.output=dist-old
+          if ($LASTEXITCODE -ne 0) { throw "The older copy didn't build" }
+
+      - name: Publish
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" dist/Marquee-Setup.exe dist/Marquee-Setup.exe.blockmap dist/latest.yml --title "Marquee ${{ github.ref_name }}" --notes "Marquee updates itself to this version."
+          if ($LASTEXITCODE -ne 0) { throw "Publishing failed" }
+
+      # Installs the older copy and lets it find, download and install the version just
+      # published. If it can't, the release is withdrawn.
+      - name: Check that an installed copy updates itself
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        timeout-minutes: 8
+        env:
+          MARQUEE_UPDATE_KEY: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $want = (Get-Content package.json | ConvertFrom-Json).version
+          $exe = "$env:LOCALAPPDATA\Programs\marquee\Marquee.exe"
+          Start-Process "dist-old\Marquee-Setup.exe" -ArgumentList "/S" -Wait
+          if (-not (Test-Path $exe)) { throw "The older copy didn't install" }
+          Write-Host "Installed: $((Get-Item $exe).VersionInfo.ProductVersion)"
+          Start-Process $exe -ArgumentList "--update-now"
+          for ($i = 0; $i -lt 80; $i++) {
+            Start-Sleep 5
+            if ((Test-Path $exe) -and (Get-Item $exe).VersionInfo.ProductVersion -like "$want*") {
+              Start-Sleep 15
+              Write-Host "Updated to $want. Running again: $([bool](Get-Process Marquee -ErrorAction SilentlyContinue))"
+              Stop-Process -Name Marquee -Force -ErrorAction SilentlyContinue
+              exit 0
+            }
+          }
+          gh release delete "${{ github.ref_name }}" --yes
+          throw "The installed copy never updated"

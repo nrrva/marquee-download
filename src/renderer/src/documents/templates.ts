@@ -1,0 +1,21 @@
+import { joinSetup, SETUP } from './page'
+
+const p = (t = '', style = '') => `<p${style ? ` style="${style}"` : ''}>${t}</p>`
+const h = (n: number, t: string) => `<h${n}>${t}</h${n}>`
+const table = (rows: string[][]) => `<table><tbody>${rows.map((r, i) => `<tr>${r.map((c) => (i ? `<td><p>${c}</p></td>` : `<th><p>${c}</p></th>`)).join('')}</tr>`).join('')}</tbody></table>`
+const list = (items: string[]) => `<ul>${items.map((i) => `<li><p>${i}</p></li>`).join('')}</ul>`
+const numbered = (header = '') => ({ ...SETUP, header, numbers: 'right' as const })
+const DOUBLE = 'line-height: 2'
+
+/** Brackets mark what to fill in. */
+export const TEMPLATES: { name: string; about: string; html: string }[] = [
+  { name: 'Blank', about: 'An empty page', html: '' },
+  { name: 'Resume', about: 'One page, easy to scan', html: h(1, '[Your name]') + p('[City, State] | [Phone] | [Email]') + h(2, 'Experience') + h(4, '[Job title], [Company]') + p('<em>[Start] to [End]</em>') + list(['[What you did and what came of it, with a number if you have one]', '[Another result]']) + h(4, '[Job title], [Company]') + p('<em>[Start] to [End]</em>') + list(['[What you did]']) + h(2, 'Education') + p('<strong>[Degree or program]</strong>, [School], [Year]') + h(2, 'Skills') + list(['[Skill]', '[Skill]', '[Skill]']) },
+  { name: 'Cover letter', about: 'To go with a resume', html: p('[Your name]') + p('[Phone] | [Email]') + p('[Date]', 'margin-bottom: 18pt') + p('Dear [Name],') + p('I’m applying for the [job title] position. [One sentence on why this job, at this place.]') + p('[A paragraph on the experience that fits best, with one specific example.]') + p('[A paragraph on something else they asked for in the listing.]') + p('Thank you for your time. I’d be glad to talk about it.') + p('Sincerely,', 'margin-bottom: 24pt') + p('[Your name]') },
+  { name: 'Essay', about: 'Double spaced, page numbers', html: joinSetup(p('[Your name]', DOUBLE) + p('[Instructor]', DOUBLE) + p('[Course]', DOUBLE) + p('[Date]', DOUBLE) + `<p style="text-align: center; ${DOUBLE}">[Title]</p>` + p('[Start your first paragraph here.]', `${DOUBLE}; text-indent: 0.5in`), numbered()) },
+  { name: 'Lab report', about: 'Every section in order', html: joinSetup(h(1, '[Experiment title]') + p('[Your name], [Course], [Date]') + h(2, 'Purpose') + p('[The question this lab answers]') + h(2, 'Hypothesis') + p('[What you expect, and why]') + h(2, 'Materials and methods') + p('[What you used and did, in past tense]') + h(2, 'Results') + table([['Trial', 'Measurement', 'Notes'], ['1', '', ''], ['2', '', ''], ['3', '', '']]) + h(2, 'Discussion') + p('[What the results mean, sources of error, and what to try next]') + h(2, 'References') + p('[Source]'), numbered()) },
+  { name: 'Report', about: 'Title, contents and sections', html: joinSetup(h(1, '[Report title]') + p('[Your name], [Date]') + '<div data-contents=""></div>' + h(2, 'Summary') + p('[The main point in a few sentences]') + h(2, 'Background') + p('[What the reader needs to know first]') + h(2, 'Findings') + p('[What you found]') + h(2, 'What to do next') + p('[Your recommendation]'), { ...numbered(), total: true }) },
+  { name: 'Letter', about: 'For mailing', html: p('[Your name]') + p('[Your address]', 'margin-bottom: 18pt') + p('[Date]', 'margin-bottom: 18pt') + p('[Their name]') + p('[Their address]', 'margin-bottom: 18pt') + p('Dear [Name],') + p('[Your message]') + p('Sincerely,', 'margin-bottom: 36pt') + p('[Your name]') },
+  { name: 'Invoice', about: 'A bill for your work', html: h(1, 'Invoice') + p('<strong>From:</strong> [Your name], [Contact]') + p('<strong>To:</strong> [Customer]') + p('<strong>Number:</strong> [001] &nbsp; <strong>Date:</strong> [Date] &nbsp; <strong>Due:</strong> [Date]') + table([['What', 'Hours or amount', 'Rate', 'Total'], ['[Work done]', '', '', ''], ['', '', '', ''], ['<strong>Total due</strong>', '', '', '']]) + p('How to pay: [details]') },
+  { name: 'Meeting notes', about: 'Decisions and to-dos', html: h(1, '[Meeting]') + p('[Date], [Who was there]') + h(2, 'Talked about') + list(['[Topic]']) + h(2, 'Decided') + list(['[Decision]']) + h(2, 'To do') + '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>[Task, person, date]</p></li></ul>' }
+]

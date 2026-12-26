@@ -1,0 +1,32 @@
+appId: app.marquee.desktop
+productName: Marquee
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**
+  - package.json
+  - nightstand/**
+asar: true
+npmRebuild: false
+compression: normal
+electronLanguages: [en-US]
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.ico
+  signAndEditExecutable: true
+nsis:
+  oneClick: true
+  perMachine: false
+  artifactName: Marquee-Setup.${ext}
+  createDesktopShortcut: always
+  runAfterFinish: true
+  # The library in %APPDATA%\Marquee outlives an uninstall.
+  deleteAppDataOnUninstall: false
+publish:
+  provider: github
+  owner: nrrva
+  repo: marquee-download
+  releaseType: release

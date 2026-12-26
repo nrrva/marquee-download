@@ -1,0 +1,71 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Archivo Variable', system-ui, sans-serif;
+  --color-bg: #0b0b0d;
+  --color-card: #141418;
+  --color-raised: #1d1d23;
+  --color-line: #26262d;
+  --color-text: #f2f0f5;
+  --color-dim: #a5a3ad;
+  --color-faint: #7d7b86;
+  --color-bulb: #ffbf47;
+  --color-bad: #ff8a80;
+}
+
+@layer base {
+  * { scrollbar-width: thin; scrollbar-color: #34343d transparent; }
+  html, body, #root { height: 100%; }
+  body { @apply overflow-hidden bg-bg text-text text-sm antialiased select-none; font-synthesis: none; }
+  button, select { cursor: default; }
+  :focus-visible { outline: 2px solid var(--color-bulb); outline-offset: 2px; }
+  input, textarea, .selectable { user-select: text; }
+  dialog { margin: auto; color: inherit; }
+  dialog::backdrop { background: rgb(0 0 0 / 0.72); }
+  h1, h2, h3 { text-wrap: balance; }
+}
+
+.drag { -webkit-app-region: drag; }
+.no-drag, .drag button, .drag input { -webkit-app-region: no-drag; }
+
+/* Titles use the font's wide cut, like a cinema's name over the door. */
+.display { font-stretch: 118%; font-weight: 700; letter-spacing: -0.015em; }
+
+/* A title without a poster is spelled out on a cinema letterboard. */
+.letterboard { container-type: inline-size; }
+.letterboard > span {
+  --row: 19cqw;
+  height: 100%; padding: 0 6cqw;
+  background: repeating-linear-gradient(#19191e 0 calc(var(--row) - 1px), #050506 calc(var(--row) - 1px) var(--row));
+  font-stretch: 64%; font-weight: 750; text-transform: uppercase; line-height: var(--row); font-size: calc(var(--row) * 0.86);
+  color: #f7ecd6; letter-spacing: 0.02em; overflow-wrap: anywhere;
+}
+
+.range { --fill: 0%; appearance: none; height: 16px; background: transparent; }
+.range::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 2px;
+  background: linear-gradient(to right, var(--range-color, var(--color-text)) var(--fill), #3a3a43 var(--fill));
+}
+.range::-webkit-slider-thumb {
+  appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: var(--color-text); opacity: 0;
+}
+.range:hover, .range:focus-visible { --range-color: var(--color-bulb); }
+.range:hover::-webkit-slider-thumb, .range:focus-visible::-webkit-slider-thumb { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* Document editor extras that never print. */
+.paper { outline: none; min-height: 860px; }
+.paper [data-page-break] { border-top: 2px dashed #b9b9c2; margin: 1.4em -96px; }
+[data-comment] { background: #fff1c2; border-bottom: 2px solid #ffbf47; }
+.paper [data-contents] { border-radius: 4px; background: #f4f4f6; padding: 0.8em 1em; }
+.paper .ProseMirror-selectednode { outline: 2px solid #4b8bff; }
+.paper .ProseMirror-search-match { background: #ffe9a8; }
+.paper .ProseMirror-active-search-match { background: #ffbf47; }
+.paper .selectedCell::after { content: ''; position: absolute; inset: 0; background: rgb(75 139 255 / 0.18); pointer-events: none; }
+.paper .column-resize-handle { position: absolute; right: -2px; top: 0; bottom: 0; width: 4px; background: #4b8bff; }
+.paper.resize-cursor { cursor: col-resize; }
+.paper p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: #9a9a9a; pointer-events: none; }
+.paper [data-resize-handle] { width: 12px; height: 12px; background: #4b8bff; border: 2px solid #fff; border-radius: 50%; }
