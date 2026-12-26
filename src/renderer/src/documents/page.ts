@@ -42,6 +42,9 @@ export function splitSetup(saved: string): { html: string; setup: Setup } {
 export function finish(html: string): string {
   const body = new DOMParser().parseFromString(html, 'text/html').body
   body.querySelectorAll('script, iframe, object, embed').forEach((n) => n.remove())
+  // Print and PDF show the document as if every suggested change were kept.
+  body.querySelectorAll('del[data-author]').forEach((n) => { const line = n.closest('p, h1, h2, h3, h4'); n.remove(); if (line && !line.childNodes.length && line.parentElement!.children.length > 1) line.remove() })
+  body.querySelectorAll('ins[data-author]').forEach((n) => n.replaceWith(...n.childNodes))
   const heads = [...body.querySelectorAll('h1, h2, h3, h4')].filter((h) => h.textContent)
   if (body.querySelector('[data-contents]')) {
     heads.forEach((h, i) => { h.id = `h${i}` })

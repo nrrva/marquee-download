@@ -132,7 +132,7 @@ async function toHtml(f: ConvertFile): Promise<string> {
   if (f.kind === 'book') { const { title, author, blocks } = await api.readEpubText(f.id); return `<h1>${clean(title)}</h1>${author ? `<p>${clean(author)}</p>` : ''}${blocks.map(([k, text]) => (k === 'h' ? `<h2>${clean(text)}</h2>` : `<p>${clean(text)}</p>`)).join('')}` }
   if (f.kind === 'pdf') return (await pdfText(f)).map((p) => (p.kind === 'h' ? `<h2>${clean(p.text)}</h2>` : `<p>${clean(p.text)}</p>`)).join('')
   const data = await api.readConvertFile(f.id)
-  if (f.extension === 'docx') { const { default: mammoth } = await import('mammoth'); return (await mammoth.convertToHtml({ arrayBuffer: data.slice().buffer as ArrayBuffer }, { styleMap: ['u => u', 'strike => s', "p[style-name='Title'] => h1:fresh", "p[style-name='Subtitle'] => h3:fresh"] })).value }
+  if (f.extension === 'docx') { const { fromDocx } = await import('../documents/fromDocx'); return fromDocx(data).html }
   const text = decodeText(data)
   if (f.extension === 'md') { const { marked } = await import('marked'); return marked.parse(text, { async: false }) }
   if (f.extension === 'txt') return text.split(/\r?\n/).map((l) => `<p>${clean(l)}</p>`).join('')

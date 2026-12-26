@@ -18,7 +18,7 @@ const api = {
   searchInBooks: 1, findInBook: 1, saveBookCopy: 1,
   getPhotos: 1, setPhotoLiked: 1, showPhoto: 1, deletePhoto: 1,
   getNotes: 1, createNote: 1, saveNote: 1, setNotePinned: 1, deleteNote: 1,
-  getDocuments: 1, getDocument: 1, createDocument: 1, saveDocument: 1, deleteDocument: 1, savePdf: 1, printDocument: 1,
+  getDocuments: 1, getDocument: 1, createDocument: 1, saveDocument: 1, deleteDocument: 1, savePdf: 1, makePdf: 1, printDocument: 1,
   getDesigns: 1, getDesign: 1, createDesign: 1, saveDesign: 1, deleteDesign: 1,
   getSheets: 1, getSheet: 1, createSheet: 1, saveSheet: 1, deleteSheet: 1,
   getTasks: 1, saveTask: 1, setTaskDone: 1, deleteTask: 1, 

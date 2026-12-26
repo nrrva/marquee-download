@@ -1,4 +1,4 @@
-import { cellKey, colName, fromSerial, parseKey, toDate, toNumber, type Format, type SheetError, type Value } from './formula'
+import { calculator, cellKey, colName, display, fromSerial, parseKey, toDate, toNumber, SheetError, type Format, type Value } from './formula'
 import { emptySheet, type Area, type Book, type Sheet } from './book'
 
 export function parseCsv(text: string, comma = ','): string[][] {
@@ -170,4 +170,23 @@ export function toHtml(sheet: Sheet, show: (key: string) => string, isNumber: (k
   }).join('')}</tr>`).join('')
   return `<!doctype html><meta charset="utf-8"><title>${clean(title)}</title><style>@page{size:Letter ${total > 720 ? 'landscape' : 'portrait'};margin:.5in;@bottom-center{content:"Page " counter(page) " of " counter(pages);font:9pt Arial;color:#666}}
 *{box-sizing:border-box}body{margin:0;font:10pt Calibri,Carlito,Arial,sans-serif;color:#111}table{border-collapse:collapse;width:100%;table-layout:fixed}td{border:1px solid #c8c8c8;padding:3px 6px;overflow-wrap:anywhere}tr{break-inside:avoid}</style><table><colgroup>${Array.from({ length: cols }, (_, c) => `<col style="width:${(((sheet.widths[c] ?? 104) / total) * 100).toFixed(2)}%">`).join('')}</colgroup>${body}</table>`
+}
+
+/** Works out any cell in the book, named like "SHEET1!A1". */
+export function bookCalculator(book: Pick<Book, 'sheets'>): (key: string) => Value | SheetError {
+  const pages = new Map(book.sheets.map((s) => [s.name.toUpperCase(), s]))
+  return calculator((key) => {
+    const cut = key.lastIndexOf('!')
+    const page = pages.get(key.slice(0, cut))
+    if (!page) throw new SheetError('#REF!')
+    return page.cells[key.slice(cut + 1)]?.v
+  })
+}
+
+/** Every row of a sheet as it reads on screen, formulas worked out. */
+export function readRows(book: Book, at = book.active): string[][] {
+  const value = bookCalculator(book)
+  const sheet = book.sheets[at]
+  const { rows, cols } = extent(sheet.cells)
+  return Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => { const cell = sheet.cells[cellKey(r, c)]; return cell ? display(value(`${sheet.name.toUpperCase()}!${cellKey(r, c)}`), cell.f, cell.v) : '' }))
 }

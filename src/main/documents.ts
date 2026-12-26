@@ -49,6 +49,8 @@ export async function savePdf(title: string, html: string): Promise<string | nul
 export const toPdf = (html: string): Promise<Buffer> =>
   withPage(html, (page) => page.printToPDF({ preferCSSPageSize: true, printBackground: true }))
 
+export const makePdf = async (html: string): Promise<Uint8Array> => new Uint8Array(await toPdf(html))
+
 export const printDocument = (html: string): Promise<void> =>
   withPage(html, (page) => new Promise((resolve, reject) =>
     page.print({}, (ok, reason) => (ok || /cancel/i.test(reason) ? resolve() : reject(new Error(`Printing didn’t work: ${reason}`))))))

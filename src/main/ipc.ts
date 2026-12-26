@@ -201,6 +201,7 @@ const handlers: Handlers = {
   saveDocument: documents.saveDocument,
   deleteDocument: documents.deleteDocument,
   savePdf: documents.savePdf,
+  makePdf: documents.makePdf,
   printDocument: documents.printDocument,
 
   getDesigns: designs.getDesigns,

@@ -689,6 +689,7 @@ export interface Api {
   deleteDocument(id: number): void
   /** Returns the file name, or null when the save dialog was closed. */
   savePdf(title: string, html: string): string | null
+  makePdf(html: string): Uint8Array
   printDocument(html: string): void
 
   getDesigns(): DesignInfo[]

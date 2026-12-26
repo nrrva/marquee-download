@@ -1,7 +1,7 @@
 import type { JSONContent } from '@tiptap/core'
 import {
-  AlignmentType, BorderStyle, CommentRangeEnd, CommentRangeStart, CommentReference, Document, ExternalHyperlink, Footer, FootnoteReferenceRun, Header, HeadingLevel, ImageRun, LevelFormat, Packer, PageBreak, PageNumber, PageOrientation, Paragraph, ShadingType,
-  Tab, Table, TableCell, TableOfContents, TableRow, TabStopType, TextRun, WidthType, type FileChild, type IParagraphOptions, type ParagraphChild
+  AlignmentType, BorderStyle, CommentRangeEnd, CommentRangeStart, CommentReference, DeletedTextRun, Document, ExternalHyperlink, Footer, FootnoteReferenceRun, Header, HeadingLevel, ImageRun, InsertedTextRun, LevelFormat, Packer, PageBreak, PageNumber, PageOrientation, Paragraph, ShadingType,
+  Tab, Table, TableCell, TableOfContents, TableRow, TabStopType, TextRun, WidthType, type FileChild, type IRunOptions, type IParagraphOptions, type ParagraphChild
 } from 'docx'
 import { SETUP, SIZES, type Setup } from './page'
 
@@ -46,6 +46,7 @@ async function image(node: JSONContent): Promise<ImageRun | null> {
 let notes: string[] = []
 let comments: string[] = []
 let widest = 624
+let edits = 0
 
 async function inline(nodes: JSONContent[] = []): Promise<ParagraphChild[]> {
   const out: ParagraphChild[] = []
@@ -60,12 +61,16 @@ async function inline(nodes: JSONContent[] = []): Promise<ParagraphChild[]> {
       const style = mark('textStyle')?.attrs ?? {}
       const highlight = hex(mark('highlight')?.attrs?.color ?? style.backgroundColor) ?? (mark('highlight') ? 'ffff00' : undefined)
       const link = mark('link')
-      const run = new TextRun({
+      const look: IRunOptions = {
         text: node.text, bold: !!mark('bold'), italics: !!mark('italic'), strike: !!mark('strike'), subScript: !!mark('subscript') || undefined, superScript: !!mark('superscript') || undefined,
         underline: mark('underline') || link ? {} : undefined, color: hex(style.color) ?? (link ? '0b57c2' : undefined),
         size: halfPoints(style.fontSize), font: mark('code') ? 'Consolas' : style.fontFamily?.split(',')[0].replace(/["']/g, ''),
         shading: highlight ? { type: ShadingType.CLEAR, fill: highlight, color: 'auto' } : undefined
-      })
+      }
+      const [added, gone] = [mark('insertion'), mark('deletion')]
+      const by = (gone ?? added)?.attrs
+      const who = by && { id: ++edits, author: by.author || 'Someone', date: by.date || new Date().toISOString() }
+      const run = who ? (gone ? new DeletedTextRun({ ...look, ...who, text: node.text ?? '' }) : new InsertedTextRun({ ...look, ...who })) : new TextRun(look)
       const said = mark('comment')?.attrs?.text as string | undefined
       if (said) {
         const id = comments.push(said) - 1
@@ -79,9 +84,9 @@ async function inline(nodes: JSONContent[] = []): Promise<ParagraphChild[]> {
 let lists = 0
 
 /** "0.5in" or "12pt" as twentieths of a point, Word's unit. */
-const twips = (size?: string | null) => { const m = /^([\d.]+)(in|pt|px)$/.exec(size ?? ''); return m ? Math.round(Number(m[1]) * { in: 1440, pt: 20, px: 15 }[m[2] as 'in']) : undefined }
+const twips = (size?: string | null) => { const m = /^(-?[\d.]+)(in|pt|px)$/.exec(size ?? ''); return m ? Math.round(Number(m[1]) * { in: 1440, pt: 20, px: 15 }[m[2] as 'in']) : undefined }
 const shape = (a: JSONContent['attrs'], extra: IParagraphOptions): IParagraphOptions => ({
-  ...(a?.lineHeight || a?.spaceAfter ? { spacing: { line: a.lineHeight ? Math.round(Number(a.lineHeight) * 240) : undefined, after: twips(a.spaceAfter) } } : {}),
+  ...(a?.lineHeight || a?.spaceAfter || a?.spaceBefore ? { spacing: { line: a.lineHeight ? Math.round(Number(a.lineHeight) * 200) : undefined, before: twips(a.spaceBefore), after: twips(a.spaceAfter) } } : {}),
   ...(a?.indent || a?.firstLine ? { indent: { ...(extra.indent as object), left: twips(a.indent), firstLine: twips(a.firstLine) } } : {})
 })
 
@@ -146,7 +151,8 @@ async function blocks(nodes: JSONContent[] = [], extra: IParagraphOptions = {}, 
           }
           rows.push(new TableRow({ children: cells }))
         }
-        out.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows }))
+        const widths = (node.content?.[0]?.content ?? []).flatMap((c) => (c.attrs?.colwidth as number[] | null) ?? [])
+        out.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows, ...(widths.length && widths.every((w) => w > 0) ? { columnWidths: widths.map((w) => w * 15) } : {}) }))
         break
       }
       default:

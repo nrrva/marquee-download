@@ -6,6 +6,7 @@ import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table
 import { TextAlign } from '@tiptap/extension-text-align'
 import { TextStyleKit } from '@tiptap/extension-text-style'
 import { StarterKit } from '@tiptap/starter-kit'
+import { Deletion, Insertion } from './changes'
 
 const PageBreak = Node.create({ name: 'pageBreak', group: 'block', atom: true, parseHTML: () => [{ tag: 'div[data-page-break]' }], renderHTML: () => ['div', { 'data-page-break': '' }] })
 
@@ -48,7 +49,7 @@ const style = (name: string, css: string, read: (el: HTMLElement) => string) => 
 const Spacing = Extension.create({
   name: 'spacing', priority: 50,
   addGlobalAttributes: () => [{ types: ['paragraph', 'heading'], attributes: {
-    lineHeight: style('lineHeight', 'line-height', (el) => el.style.lineHeight), spaceAfter: style('spaceAfter', 'margin-bottom', (el) => el.style.marginBottom), indent: style('indent', 'margin-left', (el) => el.style.marginLeft), firstLine: style('firstLine', 'text-indent', (el) => el.style.textIndent)
+    lineHeight: style('lineHeight', 'line-height', (el) => el.style.lineHeight), spaceBefore: style('spaceBefore', 'margin-top', (el) => el.style.marginTop), spaceAfter: style('spaceAfter', 'margin-bottom', (el) => el.style.marginBottom), indent: style('indent', 'margin-left', (el) => el.style.marginLeft), firstLine: style('firstLine', 'text-indent', (el) => el.style.textIndent)
   } }],
   addKeyboardShortcuts() {
     const step = (by: number) => () => {
@@ -68,5 +69,5 @@ export const EXTENSIONS: AnyExtension[] = [
   StarterKit.configure({ heading: { levels: [1, 2, 3, 4] }, link: { openOnClick: false } }), TextStyleKit, Highlight.configure({ multicolor: true }), TextAlign.configure({ types: ['heading', 'paragraph'] }),
   Table.configure({ resizable: true }), TableRow, TableHeader.extend({ addAttributes() { return { ...this.parent?.(), ...background } } }), TableCell.extend({ addAttributes() { return { ...this.parent?.(), ...background } } }),
   Picture.configure({ allowBase64: true, resize: { enabled: true, alwaysPreserveAspectRatio: true } }), TaskList, TaskItem.configure({ nested: true }),
-  PageBreak, Footnote, Contents, script('subscript', 'sub', 'superscript'), script('superscript', 'sup', 'subscript'), Comment, Spacing
+  PageBreak, Footnote, Contents, script('subscript', 'sub', 'superscript'), script('superscript', 'sup', 'subscript'), Comment, Spacing, Insertion, Deletion
 ]

@@ -12,8 +12,8 @@ import { fail, notify } from '../state/data'
 import { emptySheet, freeName, inside, painter, removeSheet, renameSheet, series, shiftBook, toBook, touching, type Area, type Book, type Cell, type ChartSpec, type Sheet } from './book'
 import { ChartCard, readChart } from './Chart'
 import { areaText, FilterDialog, FindDialog, FunctionsDialog, ListDialog, NoteDialog, RuleDialog } from './Dialogs'
-import { calculator, cellKey, colName, display, FUNCTION_NAMES, parseKey, shiftFormula, SheetError, type Format } from './formula'
-import { extent, toCsv, toHtml, toXlsx } from './files'
+import { cellKey, colName, display, FUNCTION_NAMES, parseKey, shiftFormula, SheetError, type Format } from './formula'
+import { bookCalculator, extent, toCsv, toHtml, toXlsx } from './files'
 
 const ROW = 26
 const WIDTH = 104
@@ -59,15 +59,7 @@ export function SheetEditor({ id, onClose }: { id: number; onClose: () => void }
   useEffect(() => () => void save(), [save])
   useBeforeClosing(save)
 
-  const lookup = useMemo(() => {
-    const pages = new Map(book.sheets.map((s) => [s.name.toUpperCase(), s]))
-    return calculator((key) => {
-      const cut = key.lastIndexOf('!')
-      const page = pages.get(key.slice(0, cut))
-      if (!page) throw new SheetError('#REF!')
-      return page.cells[key.slice(cut + 1)]?.v
-    })
-  }, [book.sheets])
+  const lookup = useMemo(() => bookCalculator({ sheets: book.sheets }), [book.sheets])
   const page = `${sheet.name.toUpperCase()}!`
   const value = useCallback((key: string) => lookup(page + key), [lookup, page])
   const show = useCallback((key: string) => display(value(key), sheet.cells[key]?.f, sheet.cells[key]?.v), [value, sheet])

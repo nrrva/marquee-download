@@ -78,7 +78,10 @@
 
 /* Document editor extras that never print. */
 .paper { outline: none; min-height: 860px; }
-.paper [data-page-break] { border-top: 2px dashed #b9b9c2; margin: 1.4em -96px; }
+.paper .page-gap { margin: 0 !important; user-select: none; pointer-events: none; } .paper .page-gap + * { margin-top: 0; }
+.paper .page-gap td { border: 0; padding: 0; } .measuring .page-gap { display: none; }
+.paper ins[data-author] { text-decoration: underline; color: #1a7f37; } .paper del[data-author] { text-decoration: line-through; color: #c0362c; }
+.paper [data-page-break] { border-top: 1px dashed #c9c9d2; height: 1px; margin: 0; }
 [data-comment] { background: #fff1c2; border-bottom: 2px solid #ffbf47; }
 .paper [data-contents] { border-radius: 4px; background: #f4f4f6; padding: 0.8em 1em; }
 .paper .ProseMirror-selectednode { outline: 2px solid #4b8bff; }

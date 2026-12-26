@@ -57,7 +57,6 @@
     "libraw-wasm": "^1.6.0",
     "lucide-react": "^1.96.0",
     "mailparser": "^3.15.14",
-    "mammoth": "^1.13.1",
     "marked": "^18.4.4",
     "music-metadata": "^13.8.0",
     "nodemailer": "^11.4.0",

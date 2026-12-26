@@ -4,7 +4,8 @@ import type { DocumentInfo } from '@shared/types'
 import { api } from '../api'
 import { Button, Empty, FormModal, IconButton, Modal, Page, SearchBox } from '../components/ui'
 import { date } from '../format'
-import { fail, notify } from '../state/data'
+import { fail } from '../state/data'
+import { joinSetup } from '../documents/page'
 import { TEMPLATES } from '../documents/templates'
 import { DocumentEditor } from '../documents/Editor'
 
@@ -23,10 +24,9 @@ export default function DocumentsView() {
     const title = file.name.replace(/\.\w+$/, '')
     let html: string
     if (/\.docx$/i.test(file.name)) {
-      const { default: mammoth } = await import('mammoth')
-      const result = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() }, { styleMap: ['u => u', 'strike => s', "p[style-name='Title'] => h1:fresh", "p[style-name='Subtitle'] => h3:fresh"] })
-      html = result.value
-      notify('Opened. Some advanced Word formatting may look different.')
+      const { fromDocx } = await import('../documents/fromDocx')
+      const { html: text, setup } = fromDocx(new Uint8Array(await file.arrayBuffer()))
+      html = joinSetup(text, setup)
     } else {
       const escape = document.createElement('div')
       html = (await file.text()).split(/\r?\n/).map((line) => { escape.textContent = line; return `<p>${escape.innerHTML}</p>` }).join('')
