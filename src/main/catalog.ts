@@ -1,6 +1,6 @@
 import { net } from 'electron'
 import type { CatalogArtist, CatalogResults, CatalogSong } from '@shared/types'
-import { get } from './db'
+import { all, get } from './db'
 
 // Apple's public music catalog says which songs exist. The audio itself is matched
 // on YouTube Music at download time (see fetchSong in downloads.ts).
@@ -101,3 +101,21 @@ export async function getArtistSongs(artistId: string): Promise<CatalogSong[]> {
 
 /** The song in the library this catalog entry already matches. */
 export const ownedTrack = (song: Pick<CatalogSong, 'id'>): number | undefined => get('SELECT id FROM tracks WHERE catalog_id = ?', song.id)?.id
+
+let suggestions: { day: string; songs: CatalogSong[] } | null = null
+
+/** Up to eight songs from each favorite artist that aren't in the library yet. Worked out once a day. */
+export async function getSuggestions(): Promise<CatalogSong[]> {
+  const day = new Date().toDateString()
+  if (suggestions?.day === day) return suggestions.songs.filter((s) => !ownedTrack(s))
+  const artists = all(`SELECT artist, SUM(play_count + liked * 5 + 1) AS score FROM tracks
+    WHERE artist != 'Unknown artist' GROUP BY artist COLLATE NOCASE ORDER BY score DESC LIMIT 6`)
+  const have = new Set(all('SELECT title, artist FROM tracks').map((r) => `${songKey(r.title)}|${r.artist.toLowerCase()}`))
+  const songs: CatalogSong[] = []
+  for (const { artist } of artists) {
+    const found = await searchCatalog(artist)
+    songs.push(...found.songs.filter((s) => s.artist.toLowerCase().includes(artist.toLowerCase()) && !have.has(`${songKey(s.title)}|${artist.toLowerCase()}`)).slice(0, 8))
+  }
+  suggestions = { day, songs }
+  return songs
+}

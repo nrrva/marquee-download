@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { ArtistView } from './components/FindMusic'
 import { PlayerBar } from './components/PlayerBar'
+import { SidePanel } from './components/SidePanel'
 import { Sidebar } from './components/Sidebar'
 import { IconButton } from './components/ui'
 import { useData } from './state/data'
@@ -94,6 +95,7 @@ export function App() {
             )}
           </main>
         </div>
+        <SidePanel />
       </div>
       <PlayerBar />
       {titleId !== null && !watching && <TitleModal key={titleId} id={titleId} />}

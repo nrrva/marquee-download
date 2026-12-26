@@ -3,6 +3,7 @@ import type { BookDetail, Episode, Station, Track } from '@shared/types'
 import { api } from '../api'
 import { beforeClosing } from './closing'
 import { fail, notify, reload } from './data'
+import { decks, direct, fadeDeck, openSound, PRESETS, setBands } from './sound'
 
 export interface Item {
   key: string
@@ -35,6 +36,12 @@ interface Player {
   muted: boolean
   /** Playback speed for podcasts and audiobooks. Music always plays at 1. */
   rate: number
+  /** Equalizer gains in decibels, one per band. */
+  bands: number[]
+  /** Seconds that songs overlap. */
+  crossfade: number
+  /** When playback stops by itself: a time, or the end of this song or chapter. */
+  sleep: number | 'item' | null
 }
 
 function remember<T>(key: string, fallback: T): T {
@@ -47,7 +54,8 @@ function remember<T>(key: string, fallback: T): T {
 
 export const usePlayer = create<Player>(() => ({
   queue: [], ordered: [], index: -1, playing: false, loading: false, time: 0, duration: 0,
-  shuffle: remember('shuffle', false), repeat: remember<Repeat>('repeat', 'off'), volume: remember('volume', 0.8), muted: false, rate: remember('rate', 1)
+  shuffle: remember('shuffle', false), repeat: remember<Repeat>('repeat', 'off'), volume: remember('volume', 0.8), muted: false, rate: remember('rate', 1),
+  bands: remember('bands', PRESETS.Flat), crossfade: remember('crossfade', 0), sleep: null
 }))
 
 const get = usePlayer.getState
@@ -56,17 +64,29 @@ export const current = (s: Player = get()): Item | undefined => s.queue[s.index]
 export const isSpoken = (item?: Item) => item?.kind === 'episode' || item?.kind === 'book'
 
 usePlayer.subscribe((s, before) => {
-  for (const key of ['shuffle', 'repeat', 'volume', 'rate'] as const) if (s[key] !== before[key]) localStorage.setItem(key, JSON.stringify(s[key]))
-  // Hearing is logarithmic: squaring makes the slider feel even.
-  audio.volume = s.volume ** 2
-  audio.muted = s.muted
+  for (const key of ['shuffle', 'repeat', 'volume', 'rate', 'bands', 'crossfade'] as const) if (s[key] !== before[key]) localStorage.setItem(key, JSON.stringify(s[key]))
+  if (s.volume !== before.volume || s.muted !== before.muted) applyVolume()
+  if (s.bands !== before.bands) setBands(s.bands)
 })
+
+/** 1 normally; falls to 0 over the sleep timer's last seconds. */
+let dozing = 1
+function applyVolume(): void {
+  const { volume, muted } = get()
+  for (const el of [...decks, direct]) {
+    // Hearing is logarithmic: squaring makes the slider feel even.
+    el.volume = volume ** 2 * dozing
+    el.muted = muted
+  }
+}
 
 // ---------------------------------------------------------------- playback
 
-const audio = new Audio()
-audio.preload = 'auto'
-audio.volume = get().volume ** 2
+/** Whichever player is on: a music deck, or the direct one. */
+let audio = direct
+let fading: { deck: HTMLAudioElement; timer: number } | null = null
+applyVolume()
+setBands(get().bands)
 
 let listened = 0
 let lastTick = 0
@@ -83,16 +103,36 @@ function savePlace(): Promise<void> | undefined {
   return undefined
 }
 
-function load(index: number, start?: number): void {
+function endFade(): void {
+  if (!fading) return
+  clearTimeout(fading.timer)
+  fading.deck.pause()
+  fading = null
+}
+
+/** With `overlap`, the song now playing fades out underneath for that many seconds. */
+function load(index: number, start?: number, overlap = 0): void {
   const item = get().queue[index]
   if (!item) return
+  endFade()
+  const old = audio
+  if (item.kind === 'track') {
+    openSound()
+    audio = overlap || !decks.includes(old) ? decks[decks[0] === old ? 1 : 0] : old
+    fadeDeck(audio, 0, 1, overlap)
+  } else audio = direct
+  if (overlap) {
+    fadeDeck(old, 1, 0, overlap)
+    fading = { deck: old, timer: window.setTimeout(endFade, overlap * 1000 + 100) }
+  } else if (old !== audio) old.pause()
   listened = 0
   counted = false
   set({ index, time: start ?? item.start ?? 0, duration: item.duration, loading: true })
   audio.src = item.url
   audio.defaultPlaybackRate = audio.playbackRate = isSpoken(item) ? get().rate : 1
   const from = start ?? item.start ?? 0
-  if (from > 0) audio.addEventListener('loadedmetadata', () => (audio.currentTime = from), { once: true })
+  const el = audio
+  if (from > 0) el.addEventListener('loadedmetadata', () => (el.currentTime = from), { once: true })
   void audio.play().catch(() => {}) // Real problems arrive as an 'error' event.
   if ('mediaSession' in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({
@@ -101,25 +141,35 @@ function load(index: number, start?: number): void {
   }
 }
 
-audio.addEventListener('play', () => set({ playing: true }))
-audio.addEventListener('playing', () => {
+const on = (event: string, work: () => void) => {
+  for (const el of [...decks, direct]) el.addEventListener(event, () => el === audio && work())
+}
+on('play', () => set({ playing: true }))
+on('playing', () => {
   failures = 0
   lastTick = audio.currentTime
   set({ playing: true, loading: false })
 })
-audio.addEventListener('waiting', () => set({ loading: true }))
-audio.addEventListener('pause', () => {
+on('waiting', () => set({ loading: true }))
+on('pause', () => {
+  endFade()
   set({ playing: false })
   savePlace()
   refreshProgress()
 })
-audio.addEventListener('durationchange', () => Number.isFinite(audio.duration) && set({ duration: audio.duration }))
-audio.addEventListener('timeupdate', () => {
+on('durationchange', () => Number.isFinite(audio.duration) && set({ duration: audio.duration }))
+on('timeupdate', () => {
   const item = current()
   const step = audio.currentTime - lastTick
   if (step > 0 && step < 2) listened += step
   lastTick = audio.currentTime
   set({ time: audio.currentTime })
+  const { crossfade, sleep, repeat } = get()
+  const left = audio.duration - audio.currentTime
+  if (item?.kind === 'track' && crossfade > 0 && !fading && !audio.paused && left <= crossfade && left > 0.3 && audio.duration > crossfade * 3 && repeat !== 'one' && sleep !== 'item') {
+    const index = following(1)
+    if (index !== null && index !== get().index) return load(index, undefined, left)
+  }
   if (item?.kind === 'track' && !counted && listened > Math.min(20, (audio.duration || 40) / 2)) {
     counted = true
     void api.markPlayed(item.id)
@@ -129,15 +179,16 @@ audio.addEventListener('timeupdate', () => {
     navigator.mediaSession.setPositionState({ duration: audio.duration, position: Math.min(audio.currentTime, audio.duration), playbackRate: audio.playbackRate })
   }
 })
-audio.addEventListener('ended', () => {
+on('ended', () => {
   savePlace()
   refreshProgress()
+  if (get().sleep === 'item') return set({ sleep: null, playing: false })
   if (get().repeat === 'one' && current()?.kind === 'track') {
     audio.currentTime = 0
     void audio.play()
   } else advance(1, true)
 })
-audio.addEventListener('error', () => {
+on('error', () => {
   const item = current()
   if (!item || !audio.getAttribute('src')) return
   set({ playing: false, loading: false })
@@ -152,11 +203,16 @@ function refreshProgress(): void {
   if (kind === 'book') void reload.books()
 }
 
-function advance(step: 1 | -1, automatic = false): void {
+/** Where the queue goes next, or null at its end. */
+function following(step: 1 | -1): number | null {
   const { queue, index, repeat } = get()
-  const next = index + step
-  if (queue[next]) load(next)
-  else if (queue.length && repeat === 'all' && queue[0].kind === 'track') load(step > 0 ? 0 : queue.length - 1)
+  if (queue[index + step]) return index + step
+  return queue.length && repeat === 'all' && queue[0].kind === 'track' ? (step > 0 ? 0 : queue.length - 1) : null
+}
+
+function advance(step: 1 | -1, automatic = false): void {
+  const index = following(step)
+  if (index !== null) load(index)
   else if (automatic) set({ playing: false, loading: false })
 }
 
@@ -260,6 +316,40 @@ export function forget(kind: Item['kind'], id: number): void {
     set({ queue, ordered: get().ordered.filter((i) => i.kind !== kind || i.id !== id), index: item ? queue.indexOf(item) : -1 })
   }
 }
+
+export const jumpTo = (index: number) => load(index)
+export function dropFromQueue(index: number): void {
+  const { queue, ordered, index: now } = get()
+  if (index === now) return
+  const [gone] = queue.slice(index, index + 1)
+  const at = ordered.indexOf(gone)
+  set({ queue: queue.filter((_, i) => i !== index), ordered: ordered.filter((_, i) => i !== at), index: index < now ? now - 1 : now })
+}
+export function moveInQueue(from: number, to: number): void {
+  const { queue, index } = get()
+  const item = queue[index]
+  const copy = [...queue]
+  copy.splice(to, 0, ...copy.splice(from, 1))
+  set({ queue: copy, index: copy.indexOf(item) })
+}
+export const setBandGains = (bands: number[]) => set({ bands })
+export const setCrossfade = (crossfade: number) => set({ crossfade })
+export const setSleep = (sleep: Player['sleep']) => set({ sleep })
+
+/** Fades out over the timer's last ten seconds, pauses, then puts the volume back. */
+setInterval(() => {
+  const { sleep, playing } = get()
+  const before = dozing
+  dozing = 1
+  if (typeof sleep === 'number') {
+    const left = (sleep - Date.now()) / 1000
+    if (left <= 0) {
+      if (playing) audio.pause()
+      set({ sleep: null })
+    } else if (left < 10) dozing = left / 10
+  }
+  if (dozing !== before) applyVolume()
+}, 250)
 
 // Windows sends its media keys, headset buttons and the volume flyout here,
 // whether or not Marquee is in front.

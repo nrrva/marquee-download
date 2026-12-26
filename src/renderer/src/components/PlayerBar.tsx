@@ -1,15 +1,17 @@
-import { BookHeadphones, Heart, LoaderCircle, Pause, Play, Podcast, Radio, Repeat, Repeat1, RotateCcw, RotateCw, Shuffle, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from 'lucide-react'
+import { BookHeadphones, Heart, ListMusic, LoaderCircle, MicVocal, Moon, Pause, Play, Podcast, Radio, Repeat, Repeat1, RotateCcw, RotateCw, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Volume1, Volume2, VolumeX, X } from 'lucide-react'
 import { api } from '../api'
 import { clock } from '../format'
 import { fail, useData } from '../state/data'
-import { go } from '../state/nav'
-import { current, cycleRepeat, isSpoken, next, previous, seek, setRate, setVolume, skip, toggle, toggleMute, toggleShuffle, usePlayer } from '../state/player'
-import { Art, IconButton, Range } from './ui'
+import { go, togglePanel, useNav } from '../state/nav'
+import { current, cycleRepeat, isSpoken, next, previous, seek, setRate, setSleep, setVolume, skip, toggle, toggleMute, toggleShuffle, usePlayer } from '../state/player'
+import { Art, IconButton, Menu, Range } from './ui'
+import { useState } from 'react'
 
 const ICONS = { track: undefined, episode: Podcast, book: BookHeadphones, radio: Radio }
 
 export function PlayerBar() {
   const s = usePlayer()
+  const panel = useNav((n) => n.panel)
   const item = current(s)
   const track = useData((d) => (item?.kind === 'track' ? d.tracks.find((t) => t.id === item.id) : undefined))
   if (!item) return null
@@ -65,10 +67,32 @@ export function PlayerBar() {
         )}
       </div>
 
-      <div className="flex items-center justify-end gap-1">
+      <div className="flex items-center justify-end">
+        {item.kind === 'track' && <IconButton icon={MicVocal} label="Lyrics" active={panel === 'lyrics'} onClick={() => togglePanel('lyrics')} />}
+        {!live && <IconButton icon={ListMusic} label="Up next" active={panel === 'queue'} onClick={() => togglePanel('queue')} />}
+        <IconButton icon={SlidersHorizontal} label="Sound" active={panel === 'sound'} onClick={() => togglePanel('sound')} size={17} />
+        <Sleep />
         <IconButton icon={VolumeIcon} label={s.muted ? 'Unmute' : 'Mute'} onClick={toggleMute} />
-        <Range label="Volume" value={s.muted ? 0 : s.volume} max={1} onChange={setVolume} className="w-28" />
+        <Range label="Volume" value={s.muted ? 0 : s.volume} max={1} onChange={setVolume} className="w-24" />
       </div>
     </footer>
+  )
+}
+
+function Sleep() {
+  const sleep = usePlayer((s) => s.sleep)
+  const left = usePlayer((s) => (typeof s.sleep === 'number' ? Math.max(1, Math.ceil((s.sleep - Date.now()) / 60_000)) : 0))
+  const live = usePlayer((s) => current(s)?.kind === 'radio')
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null)
+  const label = sleep === null ? 'Sleep timer' : sleep === 'item' ? 'Stops after this one' : `Stops in ${left} min`
+  return (
+    <>
+      <IconButton icon={Moon} size={17} label={label} active={sleep !== null} filled={sleep !== null} onClick={(e) => { const box = e.currentTarget.getBoundingClientRect(); setAt({ x: box.right - 224, y: box.top - 270 }) }} />
+      {at && <Menu at={at} onClose={() => setAt(null)} items={[
+        ...[5, 15, 30, 45, 60].map((minutes) => ({ label: `${minutes} minutes`, icon: Moon, run: () => setSleep(Date.now() + minutes * 60_000) })),
+        ...(live ? [] : [{ label: 'When this one ends', icon: Moon, run: () => setSleep('item') }]),
+        ...(sleep === null ? [] : [{ label: 'Turn off', icon: X, run: () => setSleep(null) }])
+      ]} />}
+    </>
   )
 }

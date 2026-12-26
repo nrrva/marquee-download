@@ -14,7 +14,7 @@ const AUDIO = new Set(['.mp3', '.m4a', '.aac', '.flac', '.ogg', '.opus', '.wav']
 
 const toTrack = (r: Row): Track => ({
   id: r.id, title: r.title, artist: r.artist, album: r.album, duration: r.duration, liked: !!r.liked,
-  addedAt: r.added_at, lastPlayedAt: r.last_played_at, youtubeId: r.youtube_id, catalogId: r.catalog_id, url: trackUrl(r.id), art: imageUrl(r.art)
+  addedAt: r.added_at, lastPlayedAt: r.last_played_at, plays: r.play_count, youtubeId: r.youtube_id, catalogId: r.catalog_id, url: trackUrl(r.id), art: imageUrl(r.art)
 })
 
 export const getTracks = (): Track[] => all('SELECT * FROM tracks ORDER BY added_at DESC, id DESC').map(toTrack)

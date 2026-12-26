@@ -7,6 +7,10 @@ files:
   - out/**
   - package.json
   - nightstand/**
+  - '!node_modules/sherpa-onnx-node/**/*.md'
+extraResources:
+  - from: models
+    to: models
 asar: true
 npmRebuild: false
 compression: normal

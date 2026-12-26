@@ -2,7 +2,7 @@ import type { ApiName, EventName } from './types'
 
 // `satisfies Record<...>` makes the compiler reject a missing or misspelled name.
 const api = {
-  getTracks: 1, setLiked: 1, markPlayed: 1, updateTrack: 1, deleteTrack: 1, showTrack: 1,
+  getTracks: 1, setLiked: 1, markPlayed: 1, updateTrack: 1, deleteTrack: 1, showTrack: 1, getLyrics: 1, saveLyrics: 1, getSuggestions: 1,
   getPlaylists: 1, getPlaylistTracks: 1, createPlaylist: 1, renamePlaylist: 1, deletePlaylist: 1,
   addToPlaylist: 1, removeFromPlaylist: 1, reorderPlaylist: 1,
   searchCatalog: 1, getArtistSongs: 1, downloadSongs: 1, deleteClip: 1, importPlaylist: 1, getDownloads: 1, cancelDownload: 1,
@@ -31,11 +31,12 @@ const api = {
   searchStations: 1, getSavedStations: 1, setStationSaved: 1,
   scan: 1, readyToClose: 1, getSettings: 1, saveSettings: 1, pickFolder: 1, getPicturesFolder: 1, checkTmdbKey: 1,
   getHelpers: 1, installHelpers: 1, updateYtDlp: 1,
+  getSpeechPacks: 1, installSpeechPack: 1, removeSpeechPack: 1, speak: 1, transcribeFilm: 1, stopSpeech: 1,
   getUpdate: 1, checkForUpdate: 1, setUpdateKey: 1, restartToUpdate: 1
 } satisfies Record<ApiName, 1>
 
 const events = {
-  downloads: 1, helpers: 1, update: 1, scan: 1, 'music-changed': 1, 'video-changed': 1, 'podcasts-changed': 1, 'books-changed': 1, 'reads-changed': 1, 'photos-changed': 1, 'tasks-changed': 1, 'tool-progress': 1, 'film-media': 1, 'convert-progress': 1, closing: 1
+  downloads: 1, helpers: 1, update: 1, 'speech-packs': 1, 'speech-progress': 1, scan: 1, 'music-changed': 1, 'video-changed': 1, 'podcasts-changed': 1, 'books-changed': 1, 'reads-changed': 1, 'photos-changed': 1, 'tasks-changed': 1, 'tool-progress': 1, 'film-media': 1, 'convert-progress': 1, closing: 1
 } satisfies Record<EventName, 1>
 
 export const API_NAMES = Object.keys(api) as ApiName[]

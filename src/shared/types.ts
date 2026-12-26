@@ -7,11 +7,14 @@ export interface Track {
   liked: boolean
   addedAt: number
   lastPlayedAt: number | null
+  plays: number
   youtubeId: string | null
   catalogId: string | null
   url: string
   art: string | null
 }
+
+export interface Lyrics { text: string; source: string; /** Seconds to show lines later (or earlier, when negative). */ offset: number }
 
 export interface Playlist {
   id: number
@@ -134,6 +137,11 @@ export interface Cue {
   end: number
   text: string
 }
+
+export interface Word { text: string; start: number; end: number }
+
+export type SpeechPackName = 'voice' | 'voice-plus' | 'captions' | 'captions-plus'
+export interface SpeechPack { name: SpeechPackName; label: string; mb: number; installed: boolean; /** 0..1 while downloading. */ progress: number | null }
 
 export interface StreamInfo {
   mode: 'direct' | 'remux' | 'transcode'
@@ -495,6 +503,12 @@ export interface Api {
   deleteTrack(trackId: number): void
   showTrack(trackId: number): void
 
+  /** Null when none were found. `search` ignores what's saved and looks online again. */
+  getLyrics(trackId: number, search: boolean): Lyrics | null
+  saveLyrics(trackId: number, text: string, offset: number): void
+  /** Songs by the artists played most that aren't in the library. */
+  getSuggestions(): CatalogSong[]
+
   getPlaylists(): Playlist[]
   getPlaylistTracks(playlistId: number): Track[]
   createPlaylist(name: string): number
@@ -664,6 +678,14 @@ export interface Api {
   installHelpers(force: boolean): void
   updateYtDlp(): string
 
+  getSpeechPacks(): SpeechPack[]
+  installSpeechPack(name: SpeechPackName): void
+  removeSpeechPack(name: SpeechPackName): void
+  /** One sentence or so as a WAV file. */
+  speak(text: string, pack: 'voice' | 'voice-plus', voice: number, speed: number): Uint8Array
+  transcribeFilm(mediaId: string, anyLanguage: boolean, from: number, duration: number): Word[]
+  stopSpeech(): void
+
   getUpdate(): UpdateStatus
   checkForUpdate(): UpdateStatus
   setUpdateKey(key: string): void
@@ -682,6 +704,8 @@ export interface Events {
   downloads: Download[]
   helpers: HelperStatus[]
   update: UpdateStatus
+  'speech-packs': SpeechPack[]
+  'speech-progress': number
   scan: ScanStatus
   'music-changed': null
   'video-changed': null

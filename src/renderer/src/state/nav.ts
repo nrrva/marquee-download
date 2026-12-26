@@ -2,7 +2,7 @@ import { create } from 'zustand'
 
 export type View =
   | { name: 'home' }
-  | { name: 'music'; tab: 'songs' | 'playlists' | 'liked' | 'find' }
+  | { name: 'music'; tab: 'songs' | 'mixes' | 'playlists' | 'liked' | 'find' }
   | { name: 'playlist'; id: number }
   | { name: 'video' }
   | { name: 'podcasts' }
@@ -24,6 +24,8 @@ export type View =
   | { name: 'downloads' }
   | { name: 'settings' }
 
+export type Panel = 'lyrics' | 'queue' | 'sound'
+
 interface Nav {
   view: View
   back: View[]
@@ -33,11 +35,15 @@ interface Nav {
   readingId: number | null
   /** Passage to open the book at. */
   readingAt: { section: number; text: string } | null
+  /** Beside the page: lyrics, what's next, or sound settings. */
+  panel: Panel | null
   /** Video on screen. */
   watching: { titleId: number; videoId: number } | null
 }
 
-export const useNav = create<Nav>(() => ({ view: { name: 'home' }, back: [], titleId: null, readingId: null, readingAt: null, watching: null }))
+export const useNav = create<Nav>(() => ({ view: { name: 'home' }, back: [], titleId: null, readingId: null, readingAt: null, panel: null, watching: null }))
+
+export const togglePanel = (panel: Panel) => useNav.setState((s) => ({ panel: s.panel === panel ? null : panel }))
 
 export const go = (view: View) =>
   useNav.setState((s) => (JSON.stringify(s.view) === JSON.stringify(view) ? s : { view, back: [...s.back.slice(-30), s.view] }))

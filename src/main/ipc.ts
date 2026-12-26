@@ -2,7 +2,7 @@ import { basename } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import type { Api, ApiName } from '@shared/types'
 import * as books from './books'
-import { getArtistSongs, searchCatalog } from './catalog'
+import { getArtistSongs, getSuggestions, searchCatalog } from './catalog'
 import * as convert from './convert'
 import { get, run } from './db'
 import * as designs from './designs'
@@ -15,6 +15,7 @@ import * as freeBooks from './freeBooks'
 import { findFreeMovies } from './freeMovies'
 import { getHelpers, installHelpers, updateYtDlp } from './helpers'
 import * as library from './library'
+import { getLyrics, saveLyrics } from './lyrics'
 import * as music from './music'
 import * as personal from './personal'
 import * as photos from './photos'
@@ -23,6 +24,7 @@ import * as radio from './radio'
 import * as reads from './reads'
 import { scan } from './scan'
 import { getSettings, saveSettings } from './settings'
+import * as speech from './speech'
 import * as tasks from './tasks'
 import * as tools from './tools'
 import { loadSubtitles, prepareStream, readSubtitleFile } from './stream'
@@ -55,6 +57,10 @@ const handlers: Handlers = {
     musicChanged()
   },
   showTrack: (id) => shell.showItemInFolder(music.trackPath(id)),
+
+  getLyrics,
+  saveLyrics,
+  getSuggestions,
 
   getPlaylists: music.getPlaylists,
   getPlaylistTracks: music.getPlaylistTracks,
@@ -272,6 +278,13 @@ const handlers: Handlers = {
   getHelpers,
   installHelpers: (force) => installHelpers(force),
   updateYtDlp,
+
+  getSpeechPacks: speech.getSpeechPacks,
+  installSpeechPack: speech.installSpeechPack,
+  removeSpeechPack: speech.removeSpeechPack,
+  speak: speech.speak,
+  transcribeFilm: speech.transcribeFilm,
+  stopSpeech: speech.stopSpeech,
 
   getUpdate,
   checkForUpdate,

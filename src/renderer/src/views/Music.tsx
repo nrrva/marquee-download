@@ -3,6 +3,7 @@ import { Heart, Link, ListMusic, Music2, Pencil, Play, Plus, Shuffle, Trash2 } f
 import type { Track } from '@shared/types'
 import { api } from '../api'
 import { FindMusic } from '../components/FindMusic'
+import { Mixes } from '../components/Mixes'
 import { filterTracks, sortTracks, TrackList, type Sort } from '../components/TrackList'
 import { Art, Button, Empty, FormModal, IconButton, Page, SearchBox, Tabs, TextInput } from '../components/ui'
 import { count, length } from '../format'
@@ -17,9 +18,9 @@ export function MusicView({ tab, scroller }: { tab: Tab; scroller: Scroller }) {
   return (
     <Page title="Music" actions={
       <Tabs value={tab} onChange={(next) => go({ name: 'music', tab: next })}
-        options={[{ value: 'songs', label: 'Songs' }, { value: 'playlists', label: 'Playlists' }, { value: 'liked', label: 'Liked' }, { value: 'find', label: 'Find music' }]} />
+        options={[{ value: 'songs', label: 'Songs' }, { value: 'mixes', label: 'Mixes' }, { value: 'playlists', label: 'Playlists' }, { value: 'liked', label: 'Liked' }, { value: 'find', label: 'Find music' }]} />
     }>
-      {tab === 'songs' ? <Songs scroller={scroller} /> : tab === 'liked' ? <Songs scroller={scroller} liked /> : tab === 'playlists' ? <Playlists /> : <FindMusic />}
+      {tab === 'songs' ? <Songs scroller={scroller} /> : tab === 'liked' ? <Songs scroller={scroller} liked /> : tab === 'mixes' ? <Mixes scroller={scroller} /> : tab === 'playlists' ? <Playlists /> : <FindMusic />}
     </Page>
   )
 }

@@ -11,6 +11,7 @@ export const paths = {
   get podcasts() { return inData('podcasts') },
   get designs() { return inData('designs') },
   get film() { return inData('film') },
+  get models() { return inData('models') },
   get temp() { return inData('temp') }
 }
 

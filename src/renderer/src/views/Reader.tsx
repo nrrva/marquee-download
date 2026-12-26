@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AArrowDown, AArrowUp, ArrowLeft, ArrowRight, ArrowRightLeft, FileDown, List, Search, SunMoon, X } from 'lucide-react'
+import { AArrowDown, AArrowUp, ArrowLeft, ArrowRight, ArrowRightLeft, FileDown, List, Search, SunMoon, Volume2, X } from 'lucide-react'
 import type { BookHits, ReadDetail } from '@shared/types'
 import { api } from '../api'
 import { IconButton, Menu, Progress, SearchBox } from '../components/ui'
+import { AloudBar } from '../components/AloudBar'
+import { closeAloud, readAloud, useAloud } from '../state/aloud'
 import { fail, notify, reload } from '../state/data'
 import { openRead, useNav } from '../state/nav'
 import { Hit } from './Reading'
@@ -118,6 +120,7 @@ function Epub({ book, onClose }: { book: ReadDetail; onClose: () => void }) {
     let timer = 0
     settle()
     // Pictures change the height once they arrive.
+    if (carryOn.current) { carryOn.current = false; aloud(true) } else closeAloud()
     void Promise.all([...doc.images].map((img) => img.decode().catch(() => {}))).then(settle)
     doc.addEventListener('keydown', (e) => live.current.onKey(e))
     doc.addEventListener('scroll', () => {
@@ -146,6 +149,31 @@ function Epub({ book, onClose }: { book: ReadDetail; onClose: () => void }) {
     })
   }
 
+  const speaking = useAloud((s) => s.open)
+  /** Set when reading rolls on to the next chapter by itself. */
+  const carryOn = useRef(false)
+  const aloud = (fromTop = false) => {
+    const doc = frame.current?.contentDocument
+    if (!doc) return
+    const map = textMap(doc)
+    // Starts at the first words on screen.
+    let from = 0
+    if (!fromTop) for (const { node, from: at } of map.nodes) {
+      const range = doc.createRange()
+      range.selectNodeContents(node)
+      if (node.data.trim() && range.getBoundingClientRect().bottom > 10) { from = at; break }
+    }
+    void readAloud(map.text, from, {
+      onPart: (a, b) => light(doc, map, a, b, true),
+      onEnd: () => {
+        const s = live.current.section
+        if (s + 1 >= book.sections.length) return closeAloud()
+        carryOn.current = true
+        live.current.go(s + 1, { offset: 0 })
+      }
+    }).catch(fail)
+  }
+
   const t = THEMES[theme % THEMES.length]
   const style = `<style>
     html { background: ${t.page} !important; color-scheme: ${theme ? 'light' : 'dark'}; scrollbar-width: thin; }
@@ -160,6 +188,7 @@ function Epub({ book, onClose }: { book: ReadDetail; onClose: () => void }) {
     <>
       <Bar title={book.title} onClose={onClose}>
         <IconButton icon={Search} label="Find in this book" active={finding} onClick={() => { setFinding(!finding); setContents(false) }} />
+        <IconButton icon={Volume2} label="Read aloud" active={speaking} onClick={() => (speaking ? closeAloud() : aloud())} />
         <IconButton icon={FileDown} label="Save a copy" onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); setSaving({ x: b.right - 224, y: b.bottom }) }} />
         {book.contents.length > 0 && <IconButton icon={List} label="Contents" active={contents} onClick={() => { setContents(!contents); setFinding(false) }} />}
         <IconButton icon={AArrowDown} label="Smaller text" onClick={() => setSize(Math.max(13, size - 1))} />
@@ -185,6 +214,7 @@ function Epub({ book, onClose }: { book: ReadDetail; onClose: () => void }) {
           </nav>
         )}
       </div>
+      <AloudBar />
       <footer className="flex h-12 shrink-0 items-center gap-4 px-4">
         <IconButton icon={ArrowLeft} label="Previous chapter" disabled={section === 0} onClick={() => go(section - 1)} />
         <Progress value={(section + Math.min(1, offset)) / book.sections.length} className="flex-1" />
@@ -194,28 +224,41 @@ function Epub({ book, onClose }: { book: ReadDetail; onClose: () => void }) {
   )
 }
 
-/** Scrolls to a passage and lights it up, even where it crosses italics or links. */
-function showText(doc: Document, text: string): void {
-  const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT)
-  const nodes: { node: Text; from: number }[] = []
-  let all = ''
+interface TextMap { text: string; nodes: { node: Text; from: number }[] }
+/** All the words on the page as one string, and which element each came from. */
+function textMap(doc: Document): TextMap {
+  const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT, (node) => (node.parentElement?.closest('style, script') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT))
+  const nodes: TextMap['nodes'] = []
+  let text = ''
   while (walker.nextNode()) {
     const node = walker.currentNode as Text
-    nodes.push({ node, from: all.length })
-    all += node.data.replace(/\s/g, ' ')
+    nodes.push({ node, from: text.length })
+    text += node.data.replace(/\s/g, ' ')
   }
-  const pattern = new RegExp(text.trim().split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*'), 'i')
-  const at = pattern.exec(all)
-  if (!at) return
+  return { text, nodes }
+}
+
+/** Highlights a stretch of the page. Gentle scrolling only moves when it's out of sight. */
+function light(doc: Document, { nodes }: TextMap, from: number, to: number, gentle = false): void {
   const spot = (n: number) => { const i = nodes.findLastIndex((x) => x.from <= n); return { node: nodes[i].node, offset: Math.min(n - nodes[i].from, nodes[i].node.length) } }
-  const [a, b] = [spot(at.index), spot(at.index + at[0].length - 1)]
+  const [a, b] = [spot(from), spot(to - 1)]
   const range = doc.createRange()
   range.setStart(a.node, a.offset)
   range.setEnd(b.node, Math.min(b.offset + 1, b.node.length))
-  const { top } = range.getBoundingClientRect()
-  doc.scrollingElement!.scrollTop += top - 140
+  const { top, bottom } = range.getBoundingClientRect()
+  const page = doc.scrollingElement!
+  if (!gentle) page.scrollTop += top - 140
+  else if (top < 40 || bottom > page.clientHeight - 60) page.scrollBy({ top: top - 120, behavior: 'smooth' })
   doc.getSelection()?.removeAllRanges()
   doc.getSelection()?.addRange(range)
+}
+
+/** Scrolls to a passage and lights it up, even where it crosses italics or links. */
+function showText(doc: Document, text: string): void {
+  const map = textMap(doc)
+  const pattern = new RegExp(text.trim().split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*'), 'i')
+  const at = pattern.exec(map.text)
+  if (at) light(doc, map, at.index, at.index + at[0].length)
 }
 
 function Comic({ book, onClose }: { book: ReadDetail; onClose: () => void }) {
