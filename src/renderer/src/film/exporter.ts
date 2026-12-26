@@ -4,7 +4,7 @@ import { compose, naturalSize, visibleAt, type Picture } from './compose'
 import { endOf, lengthOf, soundsOf, tailOf, valueAt, type Clip, type Film } from './model'
 
 /** Reads one clip as a run of raw pictures, always one step ahead of the encoder. */
-class FrameReader {
+export class FrameReader {
   private canvas: HTMLCanvasElement
   private reader: Promise<ReadableStreamDefaultReader<Uint8Array>>
   private abort = new AbortController()
@@ -34,7 +34,7 @@ class FrameReader {
   }
   private latest: Uint8ClampedArray<ArrayBuffer> | null = null
 
-  private async next(): Promise<Uint8ClampedArray<ArrayBuffer> | null> {
+  async next(): Promise<Uint8ClampedArray<ArrayBuffer> | null> {
     const size = this.width * this.height * 4
     const reader = await this.reader
     while (this.held < size) {

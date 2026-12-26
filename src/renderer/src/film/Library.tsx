@@ -7,7 +7,8 @@ import { clock } from '../format'
 import { fail, notify, useData } from '../state/data'
 import { LOOKS, TRANSITIONS } from './Inspector'
 import { fromCues, NO_ADJUST, TEXT, type Clip, type TextStyle } from './model'
-import { addAtPlayhead, addToBin, applyTransition, commit, importFiles, place, putMedia, select, st, useFilm } from './store'
+import { AutoCaptions } from './Smart'
+import { addAtPlayhead, addToBin, applyTransition, commit, importFiles, place, putMedia, seek, select, st, useFilm } from './store'
 
 type Tab = 'media' | 'music' | 'text' | 'shapes' | 'looks' | 'transitions' | 'captions'
 const TABS: [Tab, string, LucideIcon][] = [['media', 'Media', Film], ['music', 'Music', Music2], ['text', 'Text', Type], ['captions', 'Captions', Captions], ['shapes', 'Shapes', Shapes], ['transitions', 'Transitions', WandSparkles], ['looks', 'Looks', SlidersHorizontal]]
@@ -110,6 +111,7 @@ const Texts = () => (
 const ShapePanel = () => (
   <div className="flex flex-col gap-4">
     <div className="grid grid-cols-3 gap-2">{([['rect', '■', 500, 300], ['ellipse', '●', 400, 400], ['arrow', '➜', 420, 260], ['star', '★', 400, 400], ['heart', '♥', 400, 380]] as const).map(([type, mark, w, h]) => <button key={type} type="button" aria-label={`Add ${type}`} onClick={() => addAtPlayhead('shape', 4, { name: 'Shape', shape: { type, color: '#ffbf47', w, h }, animIn: { type: 'pop', duration: 0.4 } })} className="flex h-16 items-center justify-center rounded bg-raised text-3xl text-bulb hover:bg-hover">{mark}</button>)}</div>
+    <div className="flex flex-col gap-1.5"><p className="text-dim">Hide something</p><div className="flex gap-2"><Button onClick={() => addAtPlayhead('shape', 4, { name: 'Blur', shape: { type: 'blur', color: '#000000', w: 400, h: 400 } })}>Blur</Button><Button onClick={() => addAtPlayhead('shape', 4, { name: 'Pixels', shape: { type: 'pixels', color: '#000000', w: 400, h: 400 } })}>Pixelate</Button></div></div>
     <div><p className="mb-2 text-dim">Stickers</p><div className="grid grid-cols-6 gap-1">{[...'😂😍😎🤯😱🥳👍👏🔥✨💯❤🎉🎵🎬📍⚡💀👀🙌🚀🏆🐟🌲'].map((e) => <button key={e} type="button" aria-label={`Add ${e}`} onClick={() => addAtPlayhead('text', 3, { name: 'Sticker', text: { ...TEXT, text: e, size: 200, shadow: 0 }, animIn: { type: 'pop', duration: 0.4 }, loop: 'float' })} className="flex aspect-square items-center justify-center rounded text-xl hover:bg-raised">{e}</button>)}</div></div>
   </div>
 )
@@ -143,10 +145,11 @@ function CaptionPanel() {
   }
   return (
     <div className="flex flex-col gap-3">
+      <AutoCaptions />
       <Button icon={Captions} onClick={load}>Open a subtitle file</Button>
       <textarea aria-label="Script" rows={5} value={script} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setScript(e.target.value)} placeholder="Or type what’s said, one caption per line" className="resize-none rounded-md border border-line bg-bg p-2 outline-none placeholder:text-faint focus:border-bulb" />
       <Button disabled={!script.trim()} onClick={spread}>Add at the playhead</Button>
-      {captions.map((c) => <button key={c.id} type="button" onClick={() => { select([c.id]) }} className="flex gap-2 rounded p-1.5 text-left text-xs hover:bg-raised"><span className="w-10 shrink-0 text-faint tabular-nums">{clock(c.start)}</span><span className="line-clamp-2">{c.text!.text}</span></button>)}
+      {captions.map((c) => <button key={c.id} type="button" onClick={() => { select([c.id]); seek(c.start + 0.01) }} className="flex gap-2 rounded p-1.5 text-left text-xs hover:bg-raised"><span className="w-10 shrink-0 text-faint tabular-nums">{clock(c.start)}</span><span className="line-clamp-2">{c.text!.text}</span></button>)}
     </div>
   )
 }

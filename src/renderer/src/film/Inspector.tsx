@@ -4,6 +4,7 @@ import { fail, notify } from '../state/data'
 import { BLENDS } from '../studio/engine'
 import { Chip, Color, Group, NumberBox, Pick, Row, Slide, Toggle } from './controls'
 import { beforeClip, afterClip, isTimed, NO_ADJUST, setSpeed, setValue, toggleKey, valueAt, type AnimName, type Clip, type LoopName, type Prop, type TextStyle, type TransitionName } from './model'
+import { Cameras, canJoin, Follow, JoinCameras, onScreen } from './Smart'
 import { applyTransition, change, commit, detachSound, edit, freeze, patch, processClip, st, useFilm } from './store'
 
 export const FONTS = ['Arial', 'Arial Black', 'Impact', 'Bahnschrift', 'Segoe UI', 'Verdana', 'Trebuchet MS', 'Tahoma', 'Georgia', 'Times New Roman', 'Garamond', 'Palatino Linotype', 'Courier New', 'Consolas', 'Comic Sans MS', 'Segoe Print', 'Segoe Script', 'Ink Free', 'Gabriola']
@@ -17,9 +18,10 @@ const LOOPS: [LoopName | '', string][] = [['', 'None'], ['pulse', 'Pulse'], ['fl
 const ADJUST: [keyof Clip['adjust'], string, number, number, number][] = [['brightness', 'Brightness', 0, 200, 100], ['contrast', 'Contrast', 0, 200, 100], ['saturation', 'Saturation', 0, 200, 100], ['warmth', 'Warmth', -100, 100, 0], ['hue', 'Hue', -180, 180, 0], ['blur', 'Blur', 0, 60, 0], ['grayscale', 'Black & white', 0, 100, 0]]
 
 export function Inspector() {
-  const { film, selected, media } = useFilm()
+  const { film, selected, media, playing } = useFilm()
   const list = film.clips.filter((c) => selected.includes(c.id))
-  if (!list.length) return <FilmSettings />
+  const angles = useFilm((s) => onScreen(s.film, s.time))
+  if (!list.length || (list.every((c) => c.cams) && angles && (list.length > 1 || playing))) return angles ? <><Cameras clip={angles} /><FilmSettings /></> : <FilmSettings />
   if (list.length > 1) return <Several clips={list} />
   const clip = list[0]
   const file = clip.mediaId ? media.get(clip.mediaId) : undefined
@@ -28,8 +30,9 @@ export function Inspector() {
   const pic = clip.kind === 'video' || clip.kind === 'image'
   return (
     <div className="pb-8">
+      {angles && clip.cams && <Cameras clip={angles} />}
       {clip.text && <TextGroup clip={clip} text={clip.text} />}
-      {clip.shape && <Group title="Shape"><Pick label="Kind" value={clip.shape.type} options={[['rect', 'Rectangle'], ['ellipse', 'Ellipse'], ['arrow', 'Arrow'], ['star', 'Star'], ['heart', 'Heart']] as const} onChange={(type) => patch(clip.id, { shape: { ...clip.shape!, type } })} /><Row label="Color"><Color label="Shape color" value={clip.shape.color} onChange={(color) => patch(clip.id, { shape: { ...clip.shape!, color } })} /></Row>
+      {clip.shape && <Group title="Shape"><Pick label="Kind" value={clip.shape.type} options={[['rect', 'Rectangle'], ['ellipse', 'Ellipse'], ['arrow', 'Arrow'], ['star', 'Star'], ['heart', 'Heart'], ['blur', 'Blur what’s under it'], ['pixels', 'Pixelate what’s under it']] as const} onChange={(type) => patch(clip.id, { shape: { ...clip.shape!, type } })} />{clip.shape.type !== 'blur' && clip.shape.type !== 'pixels' && <Row label="Color"><Color label="Shape color" value={clip.shape.color} onChange={(color) => patch(clip.id, { shape: { ...clip.shape!, color } })} /></Row>}
         <Slide label="Width" value={clip.shape.w} min={10} max={2000} onChange={(w, d) => patch(clip.id, { shape: { ...clip.shape!, w } }, d)} /><Slide label="Height" value={clip.shape.h} min={10} max={2000} onChange={(h, d) => patch(clip.id, { shape: { ...clip.shape!, h } }, d)} /></Group>}
       {visual && clip.kind !== 'adjust' && <Transform clip={clip} />}
       {pic && <Frame clip={clip} />}
@@ -40,6 +43,7 @@ export function Inspector() {
         {ADJUST.map(([key, label, min, max, reset]) => <Slide key={key} label={label} value={clip.adjust[key]} min={min} max={max} reset={reset} onChange={(v, d) => patch(clip.id, { adjust: { ...clip.adjust, [key]: v } }, d)} />)}
         {(pic || clip.kind === 'adjust') && <Slide label="Vignette" value={clip.vignette} min={0} max={100} reset={0} onChange={(vignette, d) => patch(clip.id, { vignette }, d)} />}
       </Group>}
+      {clip.kind === 'video' && <Follow clip={clip} />}
       {pic && <GreenScreen clip={clip} />}
       {visual && clip.kind !== 'adjust' && <Motion clip={clip} />}
       {visual && <TransitionGroup clip={clip} />}
@@ -167,7 +171,7 @@ function TextGroup({ clip, text }: { clip: Clip; text: TextStyle }) {
 function Several({ clips }: { clips: Clip[] }) {
   const all = (p: Partial<Clip>) => edit((f) => ({ ...f, clips: f.clips.map((c) => (clips.some((x) => x.id === c.id) ? { ...c, ...p } : c)) }))
   return (
-    <div><Group title={`${clips.length} clips selected`}>
+    <div>{canJoin(clips) && <JoinCameras clips={clips} />}<Group title={`${clips.length} clips selected`}>
       <Slide label="Volume" value={Math.round(clips[0].volume * 100)} min={0} max={300} unit="%" onChange={(v, d) => { if (d) all({ volume: v / 100 }) }} /><Slide label="Opacity" value={Math.round(clips[0].opacity * 100)} min={0} max={100} unit="%" onChange={(v, d) => { if (d) all({ opacity: v / 100 }) }} />
       <div className="flex flex-wrap gap-1.5 pt-1"><Chip onClick={() => all({ muted: !clips.every((c) => c.muted) })}>{clips.every((c) => c.muted) ? 'Unmute' : 'Mute'}</Chip><Chip onClick={() => all({ fit: 'fill' })}>Fill the frame</Chip></div>
     </Group>

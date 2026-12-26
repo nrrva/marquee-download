@@ -12,6 +12,7 @@ import { Inspector } from './Inspector'
 import { Library } from './Library'
 import { endOf, lengthOf, newFilm, type Film } from './model'
 import { Preview } from './Preview'
+import { onScreen, toCamera } from './Smart'
 import { copySelected, duplicateSelected, importFiles, live, paste, pasteLook, place, putMedia, redo, removeSelected, resetFilm, seek, select, splitHere, st, toggleMarker, undo, useFilm } from './store'
 import { Timeline } from './Timeline'
 
@@ -80,9 +81,10 @@ export function FilmEditor({ id, onClose }: { id: number; onClose: () => void })
       const map: Record<string, () => void> = {
         ' ': () => (playing ? live.player?.pause() : live.player?.play()), k: () => live.player?.pause(), l: () => live.player?.play(), s: splitHere, delete: () => removeSelected(e.shiftKey || st().ripple), backspace: () => removeSelected(e.shiftKey || st().ripple),
         arrowleft: () => jump(time - (e.shiftKey ? 1 : frame)), arrowright: () => jump(time + (e.shiftKey ? 1 : frame)), arrowup: () => jump(edges.filter((t) => t < time - 0.01).at(-1) ?? 0), arrowdown: () => jump(edges.find((t) => t > time + 0.01) ?? time),
-        home: () => jump(0), end: () => jump(lengthOf(f)), m: toggleMarker, n: () => useFilm.setState({ snap: !st().snap }), escape: () => select([]), f: () => document.querySelector<HTMLButtonElement>('[aria-label^="Full screen"]')?.click(),
+        home: () => jump(0), end: () => jump(lengthOf(f)), m: toggleMarker, n: () => useFilm.setState({ snap: !st().snap }), escape: () => (st().picking ? useFilm.setState({ picking: null }) : select([])), f: () => document.querySelector<HTMLButtonElement>('[aria-label^="Full screen"]')?.click(),
         '+': () => useFilm.setState((s) => ({ zoom: Math.min(600, s.zoom * 1.4) })), '=': () => useFilm.setState((s) => ({ zoom: Math.min(600, s.zoom * 1.4) })), '-': () => useFilm.setState((s) => ({ zoom: Math.max(2, s.zoom / 1.4) }))
       }
+      if (/^[1-9]$/.test(key) && onScreen(f, time)) return run(() => toCamera(Number(key) - 1))
       if (map[key]) run(map[key])
     }
     window.addEventListener('keydown', onKey, true)

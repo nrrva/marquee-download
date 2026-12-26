@@ -3,6 +3,7 @@ import type { FilmMedia } from '@shared/types'
 import { api } from '../api'
 import { fail, notify } from '../state/data'
 import { addClips, beforeClip, endOf, isTimed, lengthOf, newClip, newFilm, patchClip, remove, settle, split, tidyTracks, trackKind, type Clip, type Film } from './model'
+import type { Path } from './follow'
 import type { FilmPlayer } from './player'
 
 interface State {
@@ -24,10 +25,13 @@ interface State {
   saved: boolean
   /** A task that's making a new file, such as reversing. */
   working: string | null
+  /** The clip on which something to follow is being picked. */
+  picking: string | null
+  path: Path | null
 }
 
 const blank = (): State => ({
-  film: newFilm(), past: [], future: [], before: null, selected: [], media: new Map(), bin: [], time: 0, playing: false, zoom: 60, snap: true, ripple: false, saved: true, working: null
+  film: newFilm(), past: [], future: [], before: null, selected: [], media: new Map(), bin: [], time: 0, playing: false, zoom: 60, snap: true, ripple: false, saved: true, working: null, picking: null, path: null
 })
 export const useFilm = create<State>(blank)
 export const st = useFilm.getState

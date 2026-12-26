@@ -5,7 +5,9 @@ import type { Adjust } from '../studio/engine'
 
 export type ClipKind = 'video' | 'audio' | 'image' | 'text' | 'shape' | 'adjust'
 export type Prop = 'x' | 'y' | 'scale' | 'rotation' | 'opacity'
-export interface Key { t: number; v: number }
+export interface Key { t: number; v: number; /** Moves on at an even pace, as followed motion does, and doesn't ease. */ line?: boolean }
+/** One of several cameras that filmed the same thing. `at` is its time when the first one's clock reads 0. */
+export interface Cam { mediaId: string; name: string; at: number }
 
 export type AnimName = 'fade' | 'pop' | 'up' | 'down' | 'left' | 'right' | 'zoom' | 'spin' | 'blur' | 'type'
 export type LoopName = 'pulse' | 'float' | 'wiggle' | 'flicker'
@@ -68,8 +70,11 @@ export interface Clip {
   /** How this clip takes over from the one that touches it on the same track. */
   transition: { type: TransitionName; duration: number } | null
   keys: Partial<Record<Prop, Key[]>>
+  cams?: Cam[]
+  /** Made from speech, so making captions again replaces it. */
+  auto?: boolean
   text?: TextStyle
-  shape?: { type: 'rect' | 'ellipse' | 'arrow' | 'star' | 'heart'; color: string; w: number; h: number }
+  shape?: { type: 'rect' | 'ellipse' | 'arrow' | 'star' | 'heart' | 'blur' | 'pixels'; color: string; w: number; h: number }
 }
 
 export interface Track { id: string; kind: 'visual' | 'audio'; muted: boolean; hidden: boolean; locked: boolean; volume: number }
@@ -181,6 +186,27 @@ export function split(film: Film, ids: string[], at: number): { film: Film; made
   return { film: { ...film, clips }, made }
 }
 
+/** Shows another camera for a clip's whole length, at the same moment. Leaves it alone when that camera has nothing there. */
+export function switchCam(film: Film, id: string, index: number, media: Map<string, { duration: number }>, partly = false): Film {
+  const clip = film.clips.find((c) => c.id === id)
+  const cam = clip?.cams?.[index]
+  const now = clip?.cams?.find((c) => c.mediaId === clip.mediaId)
+  if (!clip || !cam || !now) return film
+  const from = clip.in + cam.at - now.at
+  const length = media.get(cam.mediaId)?.duration ?? 0
+  const slack = 1 / film.fps
+  if (from >= -slack && from + clip.duration * clip.speed <= length + slack) return patchClip(film, id, { mediaId: cam.mediaId, name: cam.name, in: Math.max(0, from) })
+  // The camera covers only some of this piece: use it there and keep the old one for the rest.
+  const a = clip.start + Math.max(0, -from / clip.speed)
+  const b = Math.min(endOf(clip), clip.start + (length - from) / clip.speed)
+  if (b - a < 0.1) return film
+  if (!partly && a > clip.start + slack) return film
+  const first = split(film, [id], a)
+  const target = first.made[0] ?? id
+  const second = split(first.film, [target], b)
+  return patchClip(second.film, target, { mediaId: cam.mediaId, name: cam.name, in: Math.max(0, from + (a - clip.start) * clip.speed) })
+}
+
 export function remove(film: Film, ids: string[], closeGap: boolean): Film {
   const gone = film.clips.filter((c) => ids.includes(c.id))
   let clips = film.clips.filter((c) => !ids.includes(c.id))
@@ -273,7 +299,8 @@ export function valueAt(clip: Clip, prop: Prop, local: number): number {
   const i = keys.findIndex((k) => k.t > local)
   if (i < 0) return keys.at(-1)!.v
   const [a, b] = [keys[i - 1], keys[i]]
-  return a.v + (b.v - a.v) * ease((local - a.t) / (b.t - a.t))
+  const p = (local - a.t) / (b.t - a.t)
+  return a.v + (b.v - a.v) * (a.line ? p : ease(p))
 }
 
 /** Sets a value now: on the keyframe here if the property moves, else for the whole clip. */

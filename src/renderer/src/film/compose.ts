@@ -180,6 +180,31 @@ function drawShape(ctx: CanvasRenderingContext2D, shape: NonNullable<Clip['shape
   ctx.fill()
 }
 
+let under: HTMLCanvasElement | null = null
+
+/** Blurs or breaks into squares whatever is already drawn beneath, so it can't be made out. */
+function hide(ctx: CanvasRenderingContext2D, how: 'blur' | 'pixels', w: number, h: number, unit: number): void {
+  const { canvas } = ctx
+  // Coarser for bigger areas: a face stays about ten squares across.
+  const m = ctx.getTransform()
+  const across = Math.min(w, h) * Math.hypot(m.a, m.b)
+  const cell = Math.max(2, 8 * unit, across / (how === 'blur' ? 14 : 10))
+  under ??= document.createElement('canvas')
+  under.width = Math.max(1, Math.ceil(canvas.width / cell))
+  under.height = Math.max(1, Math.ceil(canvas.height / cell))
+  const small = under.getContext('2d')!
+  small.imageSmoothingQuality = 'high'
+  small.drawImage(canvas, 0, 0, canvas.width / cell, canvas.height / cell)
+  ctx.beginPath()
+  if (how === 'blur') ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2)
+  else ctx.rect(-w / 2, -h / 2, w, h)
+  ctx.clip()
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.filter = how === 'blur' ? `blur(${cell * 0.8}px)` : 'none'
+  ctx.imageSmoothingEnabled = how === 'blur'
+  ctx.drawImage(under, 0, 0, under.width * cell, under.height * cell)
+}
+
 // ---------------------------------------------------------------- green screen
 
 let keyed: HTMLCanvasElement | null = null
@@ -284,7 +309,8 @@ function drawClip(ctx: CanvasRenderingContext2D, film: Film, clip: Clip, time: n
     drawText(ctx, film, clip.text!, look.reveal)
   } else if (clip.kind === 'shape') {
     ctx.scale(clip.flipX ? -1 : 1, clip.flipY ? -1 : 1)
-    drawShape(ctx, clip.shape!, width, height)
+    if (clip.shape!.type === 'blur' || clip.shape!.type === 'pixels') hide(ctx, clip.shape!.type, width, height, unitOf(film) * size)
+    else drawShape(ctx, clip.shape!, width, height)
   } else if (picture) {
     const { l, t, r, b } = clip.crop
     if (clip.chroma) {

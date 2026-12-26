@@ -7,12 +7,13 @@ import { boxOf, visibleAt } from './compose'
 import { lengthOf, setValue, valueAt, type Clip } from './model'
 import { FilmPlayer } from './player'
 import { change, commit, live, preview, seek, select, st, useFilm } from './store'
+import { follow, toSource } from './follow'
 import { timecode } from './Timeline'
 
 export function Preview() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const room = useRef<HTMLDivElement>(null)
-  const { film, media, playing, selected } = useFilm()
+  const { film, media, playing, selected, picking } = useFilm()
   const time = useFilm((s) => s.time)
   const [size, setSize] = useState({ w: 640, h: 360 })
   const [guides, setGuides] = useState({ x: false, y: false })
@@ -103,6 +104,39 @@ export function Preview() {
     })
   }
 
+  const [mark, setMark] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
+  const pick = (e: React.PointerEvent) => {
+    e.stopPropagation()
+    const clip = film.clips.find((c) => c.id === picking)
+    const file = clip?.mediaId && media.get(clip.mediaId)
+    if (e.button !== 0 || !clip || !file) return
+    const r = e.currentTarget.getBoundingClientRect()
+    const at = (m: { clientX: number; clientY: number }) => [Math.max(0, Math.min(film.width, (m.clientX - r.left) / k)), Math.max(0, Math.min(film.height, (m.clientY - r.top) / k))]
+    const [x0, y0] = at(e)
+    let area = { x: x0, y: y0, w: 0, h: 0 }
+    const move = (m: PointerEvent) => { const [x, y] = at(m); area = { x: Math.min(x, x0), y: Math.min(y, y0), w: Math.abs(x - x0), h: Math.abs(y - y0) }; setMark(area) }
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      setMark(null)
+      // A click without a drag marks a box of a sensible size there.
+      const usual = film.height * 0.09
+      if (area.w < 12 || area.h < 12) area = { x: x0 - usual / 2, y: y0 - usual / 2, w: usual, h: usual }
+      const local = time - clip.start
+      const [u, v] = toSource(film, clip, file, local, area.x + area.w / 2, area.y + area.h / 2)
+      if (u < 0 || v < 0 || u > 1 || v > 1) return notify('Draw the box on the clip itself')
+      // Sizes are read across the clip's own width and height, however it's turned.
+      const [a, b] = [toSource(film, clip, file, local, area.x, area.y), toSource(film, clip, file, local, area.x + area.w, area.y + area.h)]
+      useFilm.setState({ picking: null, working: 'Following…', path: null })
+      follow(film, clip, file, local, { u, v, w: Math.max(0.01, Math.abs(b[0] - a[0])), h: Math.max(0.01, Math.abs(b[1] - a[1])) }, (p) => useFilm.setState({ working: `Following… ${Math.round(p * 100)}%` })).then(({ path, part }) => {
+        useFilm.setState({ path })
+        notify(part ? 'Followed it until it went out of sight' : 'Followed it through the whole clip')
+      }, fail).finally(() => useFilm.setState({ working: null }))
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
+
   const step = (n: number) => { live.player?.pause(); seek(Math.round(time * film.fps + n) / film.fps) }
   const snap = () => canvas.current!.toBlob((b) => (b ? download(b, `Frame ${timecode(time, film.fps).replace(/:/g, '.')}.png`) : fail(new Error('Couldn’t save the frame.'))), 'image/png')
   const length = lengthOf(film)
@@ -113,7 +147,8 @@ export function Preview() {
         <div className="relative [&:fullscreen]:flex [&:fullscreen]:items-center [&:fullscreen]:justify-center [&:fullscreen]:bg-black" style={{ width: size.w, height: size.h }} onPointerDown={down}>
           <canvas ref={canvas} className="size-full bg-black [:fullscreen>&]:size-auto [:fullscreen>&]:max-h-full [:fullscreen>&]:w-full [:fullscreen>&]:object-contain" />
           {guides.x && <span className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-[#6fb7ff]" />}{guides.y && <span className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-[#6fb7ff]" />}
-          {box && !playing && (
+          {picking && <div className="absolute inset-0 cursor-crosshair" onPointerDown={pick}>{mark && <span className="absolute border-2 border-bulb bg-bulb/15" style={{ left: mark.x * k, top: mark.y * k, width: mark.w * k, height: mark.h * k }} />}</div>}
+          {box && !playing && !picking && (
             <div className="pointer-events-none absolute border border-bulb" style={{ left: box.x * k, top: box.y * k, width: box.width * k, height: box.height * k, transform: `translate(-50%, -50%) rotate(${box.rotation}deg)` }}>
               {['-top-1.5 -left-1.5 cursor-nwse-resize', '-top-1.5 -right-1.5 cursor-nesw-resize', '-bottom-1.5 -left-1.5 cursor-nesw-resize', '-bottom-1.5 -right-1.5 cursor-nwse-resize'].map((c) => <span key={c} aria-label="Resize" onPointerDown={(e) => grip(e, 'scale')} className={`pointer-events-auto absolute size-3 rounded-full border-2 border-black bg-bulb ${c}`} />)}
               <span aria-label="Turn" onPointerDown={(e) => grip(e, 'turn')} className="pointer-events-auto absolute -bottom-7 left-1/2 size-3.5 -translate-x-1/2 cursor-grab rounded-full border-2 border-black bg-text" />

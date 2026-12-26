@@ -1,12 +1,14 @@
 import type { ConvertFile, ConvertKind, ConvertOptions } from '@shared/types'
+import { toCues, toSrt, toTranscript } from '@shared/captions'
 import { api } from '../api'
 
 export interface Target { to: string; label: string }
 const t = (...list: [string, string][]): Target[] => list.map(([to, label]) => ({ to, label }))
 const SOUND = t(['mp3', 'MP3'], ['m4a', 'M4A'], ['wav', 'WAV'], ['flac', 'FLAC'], ['ogg', 'OGG'], ['opus', 'Opus'])
+const SAID = t(['srt', 'Subtitles from speech (SRT)'], ['txt', 'Transcript of what’s said'])
 export const TARGETS: Record<ConvertKind, Target[]> = {
-  video: [...t(['mp4', 'MP4'], ['mkv', 'MKV'], ['mov', 'MOV'], ['webm', 'WebM'], ['avi', 'AVI'], ['gif', 'GIF']), ...SOUND.map((s) => ({ ...s, label: `${s.label} (sound only)` }))],
-  audio: SOUND,
+  video: [...t(['mp4', 'MP4'], ['mkv', 'MKV'], ['mov', 'MOV'], ['webm', 'WebM'], ['avi', 'AVI'], ['gif', 'GIF']), ...SOUND.map((s) => ({ ...s, label: `${s.label} (sound only)` })), ...SAID],
+  audio: [...SOUND, ...SAID],
   picture: t(['jpg', 'JPG'], ['png', 'PNG'], ['webp', 'WebP'], ['pdf', 'PDF'], ['gif', 'GIF'], ['bmp', 'BMP'], ['tiff', 'TIFF'], ['avif', 'AVIF'], ['ico', 'ICO (icon)']),
   document: t(['pdf', 'PDF'], ['docx', 'Word'], ['txt', 'Text'], ['html', 'Web page'], ['epub', 'EPUB book']),
   pdf: t(['docx', 'Word (text only)'], ['txt', 'Text'], ['jpg', 'JPG, one per page'], ['png', 'PNG, one per page']),
@@ -155,6 +157,15 @@ export function htmlToText(html: string): string {
 /** Converts one file and gives back where the new one is. */
 export async function convertFile(f: ConvertFile, to: string, options: ConvertOptions, folder: string | null): Promise<string> {
   const save = (data: Uint8Array, tail = '') => api.writeConverted(f.id, to, data, folder, tail)
+  if ((f.kind === 'video' || f.kind === 'audio') && (to === 'srt' || to === 'txt')) {
+    const packs = await api.getSpeechPacks()
+    const has = (name: string) => packs.find((p) => p.name === name)?.installed
+    if (!has('captions') && !has('captions-plus')) throw new Error('Download speech recognition first, in Settings under Voices and captions.')
+    // The bigger one knows English too, so it's used whenever it's there.
+    const words = await api.transcribeConvert(f.id, !!has('captions-plus'))
+    if (!words.length) throw new Error('No speech was found in this file.')
+    return save(new TextEncoder().encode(`\uFEFF${to === 'srt' ? toSrt(toCues(words)) : toTranscript(words)}\r\n`))
+  }
   if (f.kind === 'video' || f.kind === 'audio' || f.kind === 'subtitle') return api.convertMedia(f.id, to, options, folder)
   if (f.kind === 'picture') {
     if (to === 'pdf') return api.convertHtml(f.id, pictureHtml([await pageOf(f, options)]), 'pdf', folder)
